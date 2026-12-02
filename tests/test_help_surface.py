@@ -54,7 +54,7 @@ class HelpSurfaceTests(unittest.TestCase):
         self.assertIn("--in-use", text)
 
     def test_in_use_is_in_the_overview(self):
-        code, text = run([])
+        code, text = run(["overview"])
         self.assertEqual(code, 0)
         self.assertIn("--in-use", text)
 

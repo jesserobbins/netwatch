@@ -56,6 +56,7 @@ State
   ~/.local/state/netwatch/state.db           override with --db PATH
 
 More
+  netwatch overview                          this page
   netwatch demo                              simulated run; no network, no changes
   netwatch COMMAND --help                    arguments for one command
   docs/USAGE.md                              the operating manual, in the source repository
@@ -123,6 +124,7 @@ def parser():
     resolve.add_argument("plan", type=int)
     resolve.add_argument("--note", required=True)
     commands.add_parser("demo", help="run a temporary simulated workflow; no network or package operations")
+    commands.add_parser("overview", help="print the overview of the loop, commands and kinds")
     sc = commands.add_parser("scan", help="classify environments under a root; writes tickets into owned repos")
     sc.add_argument("root")
     sc.add_argument("--list", action="store_true",
@@ -524,11 +526,55 @@ def display(result, json_output=False, show_all=False):
         emit(f"Full records: netwatch --json status {safe(t['name'])}\n", "dim")
 
 
+ONBOARDING = """
+No environments are registered yet.
+
+  netwatch scan ~/code --list        what a root contains; touches nothing
+  netwatch scan ~/code --register 1   register chosen rows as targets
+  netwatch add laptop brew            register one environment by hand
+
+Then run netwatch again to check them.
+"""
+
+
+def onboarding(db, *, ask=None):
+    """Say how to get started, and offer a read-only look when a person is watching."""
+    Console().print(ONBOARDING.strip("\n"))
+    ask = ask if ask is not None else (sys.stdin.isatty() and sys.stdout.isatty())
+    if not ask:
+        return 0
+    try:
+        answer = input("Show what a scan of your home directory would find? [y/N] ")
+    except EOFError:
+        return 0
+    if answer.strip().lower() in ("y", "yes"):
+        Console().print(scan.list_only(Path.home(), db=db))
+        Console().print("\nRegister the rows you want: netwatch scan <root> --register 1 3")
+    return 0
+
+
 def main(argv=None, *, runner=adapters.run, request=sources.fetch):
     args = parser().parse_args(argv)
-    if args.command is None:
+    if args.command == "overview":
         print_overview()
         return 0
+    loop = args.command is None
+    if loop:
+        if not Path(args.db).expanduser().exists():
+            return onboarding(args.db)
+        probe = Store(args.db)
+        try:
+            registered = probe.targets()
+        finally:
+            probe.close()
+        if not registered:
+            return onboarding(args.db)
+        # Bare `netwatch` checks every registered environment. It never previews and
+        # never applies: an update still needs an operator to approve it.
+        args.command = "check"
+        args.name = None
+        for field in ("offline", "refresh", "context", "in_use", "all"):
+            setattr(args, field, False)
     store = None
     try:
         if args.command == "demo":
@@ -585,6 +631,11 @@ def main(argv=None, *, runner=adapters.run, request=sources.fetch):
             store = Store(args.db)
             result = dispatch(args, store, runner, request)
         display(result, args.json, show_all=getattr(args, "all", False))
+        if loop:
+            names = [row["target"]["name"] for row in result
+                     if isinstance(row, dict) and isinstance(row.get("target"), dict)]
+            for name_ in names[:1]:
+                Console().print("Next: netwatch preview %s" % name_)
         def needs_attention(row):
             """A row without a report is unfinished coverage, so it counts too."""
             report = row.get("report")
