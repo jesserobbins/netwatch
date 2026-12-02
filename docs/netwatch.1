@@ -1,0 +1,172 @@
+.TH NETWATCH 1 "2026-12-02" "netwatch 0.2.0" "User Commands"
+.SH NAME
+netwatch \- track vulnerabilities and available updates for machines, projects and tool virtual environments
+.SH SYNOPSIS
+.B netwatch
+[\fIGLOBAL OPTIONS\fR] \fICOMMAND\fR [\fIARGUMENTS\fR]
+.br
+.B netwatch
+with no command prints an overview of the loop, the commands and the supported kinds.
+.SH DESCRIPTION
+netwatch collects the installed packages of a registered environment, matches them
+against advisory sources, discovers available updates and stores the result in SQLite.
+It applies an update only after an operator saves a preview and approves it.
+.PP
+An environment is registered by hand with
+.BR add ,
+or found with
+.BR scan .
+A Homebrew host, a Linux package manager, a project directory and a tool virtual
+environment are all environments to netwatch.
+.SH GLOBAL OPTIONS
+.TP
+.B \-h, \-\-help
+Print help for the program or for one command, and exit.
+.TP
+.B \-\-db \fIPATH\fR
+Use another SQLite file. The default is
+.IR ~/.local/state/netwatch/state.db .
+.TP
+.B \-\-json
+Print the result as JSON.
+.TP
+.B \-\-version
+Print the version and exit.
+.SH COMMANDS
+.TP
+.B add \fINAME\fR \fIKIND\fR [\-\-host \fIALIAS\fR] [\-\-path \fIPATH\fR]
+Register one environment. Kinds are
+.IR ubuntu ,
+.IR arch ,
+.IR cachyos ,
+.IR conda ,
+.IR mamba ,
+.IR uv ,
+.IR npm ,
+.IR brew ,
+.I uvtool
+and
+.IR pipx .
+A project or virtual environment kind takes
+.BR \-\-path .
+A remote host takes
+.BR \-\-host .
+.TP
+.B list
+List registered environments.
+.TP
+.B check [\fINAME\fR] [\-\-all] [\-\-refresh | \-\-offline] [\-\-context] [\-\-in\-use]
+Collect inventory, advisory evidence and available updates for one environment or all of
+them. Exits 1 when collection, advisory checking or update discovery is incomplete.
+.TP
+.B status [\fINAME\fR] [\-\-all]
+Read saved reports without contacting a target.
+.TP
+.B history [\-\-name \fINAME\fR] [\-\-since \fICURSOR\fR]
+Read the event history. One page holds up to 1000 events and a
+.IR next_cursor .
+.TP
+.B preview \fINAME\fR
+Save the update plan for an environment and print it. A plan expires after one hour.
+.TP
+.B apply \fIPLAN_ID\fR \-\-yes
+Run the commands of an approved plan. Without
+.B \-\-yes
+nothing runs.
+.TP
+.B resolve \fIPLAN_ID\fR \-\-note \fITEXT\fR
+Record recovery after an interrupted update and clear the block.
+.TP
+.B scan \fIROOT\fR [\-\-list] [\-\-depth \fIN\fR] [\-\-exclude \fIPATTERN\fR] [\-\-register \fII\fR...] [\-\-run \fIID\fR] [\-\-handle \fINAME\fR] [\-\-quiet]
+Classify what a root contains and write a ticket into each checkout netwatch can claim.
+.B \-\-list
+reads directory structure only and does not open the database.
+.TP
+.B report \fIPATH\fR
+Write one ticket into a checkout, whatever its owner.
+.TP
+.B targets remove \fINAME\fR
+Retire a target and keep its history.
+.TP
+.B demo
+Run a simulated check and update against temporary state. No network request, no change
+to installed software.
+.SH COMMAND OPTIONS
+.TP
+.B \-\-all
+Show every finding and update row instead of the first few.
+.TP
+.B \-\-refresh
+Fetch fresh advisories instead of using the one-hour cache.
+.TP
+.B \-\-offline
+Collect inventory without fetching advisories and skip update discovery.
+.TP
+.B \-\-context
+Also fetch cve.now CVE context, match pwn.watch incident leads and match Cloudflare Zero
+Wire briefings. Review material only: it cannot change applicability, fix versions or
+commands.
+.TP
+.B \-\-in\-use
+Also read the process table and the loaded launchd jobs on the target, and report which
+flagged packages are running. For a running Homebrew keg the report names the job that
+would keep running the old code after an upgrade. netwatch prints that restart line and
+never runs it.
+.PP
+The observation reports one of three states:
+.IR observed ,
+.I partial
+or
+.IR unavailable .
+A read that failed is reported as an incomplete observation, never as evidence that
+nothing is running. The observation does not change the advisory verdict or the exit
+status. The tool-virtual-environment join is not wired into
+.B check
+yet.
+.TP
+.B \-\-depth \fIN\fR
+Bound the walk. The default is 4.
+.TP
+.B \-\-exclude \fIPATTERN\fR
+Skip an entry name. Repeatable.
+.TP
+.B \-\-register \fII\fR ...
+Register user-lane rows of a stored run. At most five indices per invocation.
+.TP
+.B \-\-run \fIID\fR
+Name the stored run, needed only when a root has more than one.
+.TP
+.B \-\-handle \fINAME\fR
+Treat a GitHub owner as owned, so a scan may write into its repositories.
+.TP
+.B \-\-quiet
+Suppress the per-item progress lines on standard error.
+.TP
+.B \-\-name \fINAME\fR
+Limit history to one target.
+.TP
+.B \-\-since \fICURSOR\fR
+Continue history from a cursor.
+.TP
+.B \-\-note \fITEXT\fR
+Record what the operator did about an interrupted update.
+.SH FILES
+.TP
+.I ~/.local/state/netwatch/state.db
+Registrations, reports, findings, events and update plans. Created with mode 600.
+.TP
+.I ~/.local/state/netwatch/constraints/
+Approval artifacts for tool-virtual-environment plans. Expired ones are removed by the
+next write-capable command.
+.SH EXIT STATUS
+0 on success.
+1 when a check is incomplete, when a requested context source failed, or when a command
+refuses an action.
+.SH SEE ALSO
+The operating manual in
+.I docs/USAGE.md
+and the macOS guide in
+.IR docs/MACOS.md ,
+both in the source repository.
+.SH LICENSE
+Apache License 2.0.
