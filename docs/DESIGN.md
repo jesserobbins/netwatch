@@ -15,6 +15,7 @@ This is a maintained fork of [lhl/netwatch](https://github.com/lhl/netwatch). Th
 | `userlane.py` | Read what a manager recorded inside a venv (receipt, metadata, exposed launchers, index options) and inventory it. |
 | `pins.py` | Derive the pinned upgrade set under the environment's own bounds, read PEP 610 origins, verify launchers, build the install argv. |
 | `probe.py` | The per-venv provenance token: read, publish by `os.link`, clean stale temps, compare witnesses. |
+| `inuse.py` | Read the process table and the loaded launchd jobs, and join them to a keg or a venv. |
 | `lifecycle.py` | Pure state functions: one pairing rule, the transition table, recovery and publication authority. |
 | `venvflow.py` | The `uvtool`/`pipx` sequences: `check` `(c0)`–`(c5)`, `preview` `(p-1)`–`(p11)`, `apply` `(0)`–`(5)`, claim and classifier. |
 | `cli.py` | Parse commands and present text or JSON results. |
@@ -23,6 +24,7 @@ This is a maintained fork of [lhl/netwatch](https://github.com/lhl/netwatch). Th
 
 - Collect only registered environments. Commands come from adapter definitions; advisory text cannot supply commands or repositories.
 - Express Homebrew coverage per formula: a scan that ran but skipped packages clears findings only for the formulae it checked, and a `complete: false` whose gap is named by an installed, loadable formula — with the checked count still accounting for the remaining formulae — is reported as coverage rather than as a failed check; an incomplete scan whose gap the installed set cannot explain, or whose count does not balance, credits nothing and fails the advisory check. A formula the scan skipped keeps the finding for the version it was reported for, while still installed; uninstalling it or changing that version retires the finding. `outdated_without_sbom` names count as uncovered, because Homebrew reports those against the current formula version. No scanner and a scan skipped in offline mode are incomplete advisory checks, not clean ones. Homebrew's own scanner is the source; netwatch does not re-derive OSV matches for formulae.
+- In-use evidence is observation only. Three states, never a clean one; the "not evidence that nothing is running" clause lives in the renderer, so JSON stays a data structure; a restart line is printed and never run, and never enters a plan body; and the observation cannot change `advisory_check_ok` or the exit status.
 - Match Ubuntu notices using Noble source versions and binary membership. Use OSV for installed PyPI/npm packages. Keep uncertain Arch/CachyOS matches and missing conda-native coverage visible.
 - Retain earlier findings when collection or advisory requests fail. Record changes separately from routine checks.
 - Advisory screening is batched and strictly sequential: the screen asks `querybatch` in pages of up to 1000 packages, halves and re-asks a refused batch, follows continuation tokens, identifies itself as `netwatch/<version>`, and caches per `(ecosystem, name, version)` for the hour; a failed screen is an incomplete check, never a clean one.

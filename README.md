@@ -45,6 +45,7 @@ The demo checks and updates a synthetic package in temporary state. It makes no 
 - Scans a filesystem root to find those environments, including the uv-tool and pipx venvs a Mac already has, and writes a `.netwatch` ticket into the git checkouts it owns.
 - Binds each tool-venv approval to a probe token and installs the pinned set under the environment's own declared bounds.
 - Optionally adds cve.now context, pwn.watch incident leads and Cloudflare Zero Wire briefings for review with `check --context`.
+- Says which flagged packages are running, with `check --in-use`, and names the launchd job that would keep running the old keg after an upgrade.
 - Stores findings and history in SQLite, with text and JSON output for you or your agent.
 
 ![netwatch status showing package findings, reported severity and available updates](docs/status-screenshot.png)

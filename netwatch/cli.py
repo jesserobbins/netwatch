@@ -13,7 +13,7 @@ from collections import defaultdict
 import sqlite3
 from pathlib import Path
 
-from . import adapters, scan, sources, userlane, venvflow, workflow
+from . import adapters, inuse, scan, sources, userlane, venvflow, workflow
 from .core import Error, text
 from .store import Store
 
@@ -39,7 +39,7 @@ Find and register
   targets remove <name>                      retire a target, keeping its history
 
 Observe
-  check [NAME] [--all] [--refresh | --offline] [--context]
+  check [NAME] [--all] [--refresh | --offline] [--context] [--in-use]
   status [NAME] [--all]                      read saved results without connecting
   history [--name NAME] [--since CURSOR]     changes, failures and update attempts
 
@@ -103,6 +103,7 @@ def parser():
     check.add_argument("name", nargs="?", help="omit to check all registered environments")
     check.add_argument("--all", action="store_true", help="show all finding, context and update rows")
     check.add_argument("--context", action="store_true", help="add cve.now CVE context, pwn.watch incident leads and Cloudflare Zero Wire briefings")
+    check.add_argument("--in-use", action="store_true", dest="in_use", help="observe which flagged packages are running, and which launchd job would keep running the old keg after an upgrade")
     mode = check.add_mutually_exclusive_group()
     mode.add_argument("--offline", action="store_true", help="use fresh advisory cache; still collects inventory over SSH")
     mode.add_argument("--refresh", action="store_true", help="fetch fresh advisories instead of using the one-hour cache")
@@ -241,7 +242,7 @@ def dispatch(args, store, runner, request):
                         venvflow.check(store, t, runner=one_argv(runner, t, state_dir_for(args)),
                                       request=request)
                     else:
-                        workflow.check(store, t, offline=args.offline, refresh=args.refresh, refreshed=refreshed, context=args.context, runner=runner, request=request)
+                        workflow.check(store, t, offline=args.offline, refresh=args.refresh, refreshed=refreshed, context=args.context, in_use=args.in_use, runner=runner, request=request)
                 except Error as exc:
                     results.append({**status(store, t), "error": str(exc)})
                     continue
@@ -340,6 +341,9 @@ def display(result, json_output=False, show_all=False):
             emit("  Advisory check incomplete; retained results need review.", "bold yellow")
         if report["update_error"]:
             emit(f"  Update check: {safe(report['update_error'])}; last observed {date(report.get('updates_observed_at'))}", "yellow")
+        for line in inuse.render_lines(report.get("in_use")):
+            style = "dim" if (report.get("in_use") or {}).get("state") == "observed" else "bold yellow"
+            emit("  " + line, style)
         for plan in item["pending_updates"]:
             emit(f"  Update plan {plan['id']}: {safe(plan['status'])}", "yellow")
         updates = {u["package"]: u for u in report["updates"]
@@ -384,6 +388,8 @@ def display(result, json_output=False, show_all=False):
                     emit(f"  {safe(key[0])} {safe(key[1])}: {count} {'notice' if count == 1 else 'notices'}{safe(severity)}", "bold")
                     emit("    " + ids_text, "dim")
                     emit("    Reported fixes: " + fixes_text)
+                    for line in inuse.lines_for(report.get("in_use"), key[0], key[1]):
+                        emit(line, "yellow")
                 shortened |= not show_all and (len(ids) > 3 or len(fixes) > 3)
             if grid is not None:
                 console.print(grid)
