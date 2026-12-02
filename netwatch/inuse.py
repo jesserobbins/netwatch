@@ -5,6 +5,11 @@ that netwatch already stores, so nothing here needs privilege, and no reported v
 becomes part of a command.
 """
 
+import time
+
+from . import adapters
+from .core import Error
+
 DEFAULT_PREFIX = "/opt/homebrew"
 
 UNAVAILABLE_CLAUSE = "not evidence that nothing is running"
@@ -65,3 +70,70 @@ def venv_items(targets, processes):
                 "observed_at": process.get("observed_at"),
             })
     return items
+
+
+def observe(t, packages, findings, *, targets=(), prefix=DEFAULT_PREFIX, runner=None):
+    """Read the two sources and return the envelope, or None when nothing is affected.
+
+    A report with no affected package needs no process table, and paying for one would
+    make a clean check slower than the check it already is. A read that fails is recorded
+    and never raised: the caller's coverage line carries it.
+    """
+    runner = runner or adapters.run
+    if not any(row.get("state") == "affected" for row in findings):
+        return None
+    errors, launchd, processes = [], None, None
+    try:
+        launchd = adapters.launchd_rows(t, runner)
+    except Error as exc:
+        errors.append("launchctl: " + str(exc))
+    except (ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError):
+        errors.append("launchctl: unreadable output")
+    try:
+        processes = adapters.process_rows(t, runner)
+    except Error as exc:
+        errors.append("ps: " + str(exc))
+    except (ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError):
+        errors.append("ps: unreadable output")
+    answered = sum(value is not None for value in (launchd, processes))
+    state = "observed" if answered == 2 else ("partial" if answered == 1 else "unavailable")
+    items = []
+    if processes:
+        items.extend(homebrew_items(packages, launchd or [], processes, prefix=prefix))
+        items.extend(venv_items(targets, processes))
+    return {"state": state, "source": "ps+launchctl", "items": items, "errors": errors,
+            "observed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+
+
+def render_lines(section):
+    """The one-line coverage summary for a report, or nothing when nothing was observed."""
+    if not section:
+        return []
+    state = section.get("state")
+    errors = "; ".join(section.get("errors") or [])
+    if state == "observed":
+        count = len(section.get("items") or [])
+        return ["in use: %d process%s observed %s"
+                % (count, "" if count == 1 else "es", section.get("observed_at", ""))]
+    detail = " (%s)" % errors if errors else ""
+    return ["in use: %s%s; %s" % (state, detail, UNAVAILABLE_CLAUSE)]
+
+
+def lines_for(section, package_name, version):
+    """What to print under one finding group: the process in use, and what to restart."""
+    lines = []
+    if not section:
+        return lines
+    for item in section.get("items") or []:
+        if item.get("package") != {"name": package_name, "version": version}:
+            continue
+        detail = item["detail"]
+        label = detail.get("label")
+        if label:
+            lines.append("  in use: job %s, pid %s, started %s"
+                         % (label, detail["pid"], detail["started"]))
+            lines.append("  after upgrade: restart %s" % label)
+        else:
+            lines.append("  in use: pid %s, no launchd job, started %s"
+                         % (detail["pid"], detail["started"]))
+    return lines
