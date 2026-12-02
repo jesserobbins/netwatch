@@ -407,6 +407,37 @@ def brew_outdated(t, runner, identities=None):
         result.append(entry)
     return result
 
+PS_ROW = re.compile(r"^\s*(\d+)\s+(\w{3}\s+\w{3}\s+\d+\s+\d{2}:\d{2}:\d{2}\s+\d{4})\s+(\S.*)$")
+
+
+def process_rows(t, runner):
+    """One row per process: pid, the start time `ps` prints, and the full command path.
+
+    The start time keeps the spacing `ps` uses, so parsing is anchored rather than split
+    and re-joined. The path is whatever follows it, spaces included. A row that does not
+    parse is skipped: an invented process is worse than a missing one, and the caller
+    reports coverage either way.
+    """
+    rows = []
+    for line in runner(t, ["ps", "-Ao", "pid,lstart,comm"]).splitlines():
+        match = PS_ROW.match(line)
+        if match:
+            rows.append({"pid": int(match.group(1)), "started": match.group(2), "exe": match.group(3)})
+    return rows
+
+
+def launchd_rows(t, runner):
+    """Loaded launchd jobs: label, status and pid. A job with no pid reads `-`."""
+    rows = []
+    for line in runner(t, ["launchctl", "list"]).splitlines():
+        parts = [part.strip() for part in line.split("\t")]
+        if len(parts) != 3 or parts[2] in ("", "Label"):
+            continue
+        rows.append({"pid": int(parts[0]) if parts[0].isdigit() else None,
+                     "status": parts[1], "label": parts[2]})
+    return rows
+
+
 def commands(t):
     """Operator-approved environment-wide updates, not arbitrary feed commands."""
     return {
