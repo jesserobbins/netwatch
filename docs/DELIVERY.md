@@ -120,6 +120,12 @@ A `scan` writes a ticket into every owned checkout it walks, so a temporary `--d
 - [x] Verification: 490 deterministic tests, worklog checked, links and anchors resolved, every fenced bash block parsed, no private path in tracked files.
 - [ ] Not exercised: the tool-venv join is not wired into `check` yet, so a venv target reports no process evidence. No live `check --in-use` has run against a Mac with a launchd job.
 
+## Flagging unowned checkouts
+
+- [x] `scan --flag-unowned` reads the checkouts the account does not own, reports their findings, and writes nothing into them. Without the flag an unowned checkout is still listed as skipped and is not read.
+- [x] The per-repo result names the path, the finding count and the advisory ids; the run records carry `flagged` and the count, so a later query can find them.
+- [x] Verification: 499 deterministic tests, plus a synthetic root with an unowned checkout that produced a flagged row and no `.netwatch` file. The manual page, `--help` and the usage table list the flag, and the help-surface test fails if one of them stops.
+
 ## Before using live updates
 
 Test package-manager commands, credentials, project layouts and recovery on disposable targets before enabling updates on working systems. Tool-venv upgrades have been exercised end to end in throwaway tool homes; OS package-manager updates have not been run live and remain unverified. Conda-native vulnerability matching and authoritative CachyOS matching remain unimplemented; inventory and update discovery are supported.

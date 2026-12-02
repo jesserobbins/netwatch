@@ -183,7 +183,7 @@ def handles_from(names, runner=None) -> set:
 
 
 def run(store, root, *, depth=DEFAULT_DEPTH, excludes=(), handles=(), request=None,
-        home=None, progress=None, screen=None) -> dict:
+        home=None, progress=None, screen=None, flag_unowned=False) -> dict:
     """Walk, classify, ticket the owned repos, persist the run.
 
     The records are what `--register` indexes into later, so the per-lane ordinals here
@@ -223,6 +223,7 @@ def run(store, root, *, depth=DEFAULT_DEPTH, excludes=(), handles=(), request=No
     ordinals = {USER: 0, REPO: 0, UNCLASSIFIED: 0}
     rows, written, skipped, incomplete = [], [], [], []
     repos = []   # owned repos in walk order: (item, detail, payload, packages, reasons)
+    unowned = []  # same shape, read only when the operator asks to flag them
     for item in items:
         ordinals[item.lane] += 1
         try:
@@ -251,6 +252,12 @@ def run(store, root, *, depth=DEFAULT_DEPTH, excludes=(), handles=(), request=No
                 say("        reading %s" % label)
                 payload, packages, why = tickets.inspect(item.path)
                 repos.append((item, detail, payload, packages, why))
+            elif flag_unowned:
+                # Read it, report it, write nothing into it: a checkout someone else owns
+                # is evidence about this machine, not a place netwatch may leave a file.
+                say("        reading %s (unowned; nothing is written)" % label)
+                payload, packages, why = tickets.inspect(item.path)
+                unowned.append((item, detail, payload, packages, why))
             else:
                 skipped.append({"path": str(item.path), "reason": "not an owned repo"})
         rows.append((item.lane, ordinals[item.lane], str(Path(item.path).absolute()), detail))
@@ -258,7 +265,7 @@ def run(store, root, *, depth=DEFAULT_DEPTH, excludes=(), handles=(), request=No
     # minus the answers the hour cache already holds. The per-repo passes below then read
     # everything from the cache, so the batch is asked once per scan, not once per checkout.
     union = {}
-    for _, _, _, packages, _ in repos:
+    for _, _, _, packages, _ in [*repos, *unowned]:
         for package in packages:
             triple = (package["ecosystem"], package["name"], package["version"])
             union.setdefault(triple, {"package": {"name": package["name"],
@@ -316,6 +323,22 @@ def run(store, root, *, depth=DEFAULT_DEPTH, excludes=(), handles=(), request=No
             detail["ticket"] = "left alone"
         if why:
             incomplete.append({"path": str(item.path), "reasons": why})
+    flagged = []
+    for item, detail, payload, packages, why in unowned:
+        findings, advise_why = tickets.advisories(packages, request=counted,
+                                                  cache=store, screen=repo_screen)
+        payload["findings"].extend(findings)
+        why.extend(advise_why)
+        ids = sorted({row["advisory"] for row in payload["findings"] if row.get("advisory")})
+        detail["flagged"] = bool(payload["findings"])
+        detail["findings"] = len(payload["findings"])
+        if payload["findings"]:
+            say("        flagged unowned: %d finding%s, nothing written"
+                % (len(payload["findings"]), "" if len(payload["findings"]) == 1 else "s"))
+        flagged.append({"path": str(item.path), "findings": len(payload["findings"]),
+                        "advisories": ids, "reasons": list(why)})
+        if why:
+            incomplete.append({"path": str(item.path), "reasons": why})
     if union:
         say("advisories: %d packages screened in %d requests, %d detail requests"
             % (len(union), asked["screen"], asked["detail"]))
@@ -325,7 +348,7 @@ def run(store, root, *, depth=DEFAULT_DEPTH, excludes=(), handles=(), request=No
         store.scan_record(run_id, lane, ordinal, path, detail)
     return {"run": run_id, "root": str(root),
             "summary": "scan run %d: %s" % (run_id, summary(items)),
-            "counts": counts, "tickets": written, "skipped": skipped,
+            "counts": counts, "tickets": written, "skipped": skipped, "flagged": flagged,
             "incomplete": incomplete,
             "advisory_requests": {"screen": asked["screen"], "detail": asked["detail"]}}
 

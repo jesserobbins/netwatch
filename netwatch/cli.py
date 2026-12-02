@@ -33,6 +33,7 @@ The loop
 
 Find and register
   scan <root> [--list] [--register N...]     classify environments and checkouts; write tickets
+             [--flag-unowned]                       also read checkouts you do not own; write nothing
   report <path>                              write one .netwatch ticket, whatever the owner
   add <name> <kind> [--path P | --host H]    register one environment by hand
   list                                       show registered environments
@@ -133,6 +134,8 @@ def parser():
     sc.add_argument("--run", type=int, help="scan run id (needed when the root has more than one)")
     sc.add_argument("--handle", action="append", default=[], metavar="NAME",
                     help="accept this GitHub owner as yours (repeatable; the gh login is always accepted)")
+    sc.add_argument("--flag-unowned", action="store_true", dest="flag_unowned",
+                    help="read checkouts you do not own and report their findings; never writes into them")
     sc.add_argument("--quiet", action="store_true",
                     help="no progress lines on stderr; the summary still prints")
     tg = commands.add_parser("targets", help="retire a tracked target")
@@ -554,10 +557,13 @@ def main(argv=None, *, runner=adapters.run, request=sources.fetch):
                 lambda message: print(message, file=sys.stderr, flush=True))
             result = scan.run(store, args.root, depth=args.depth,
                               excludes=tuple(args.exclude), handles=handles, request=request,
-                              progress=progress)
+                              progress=progress, flag_unowned=args.flag_unowned)
             Console().print(result["summary"])
             for row in result["tickets"]:
                 Console().print("ticket: %s (%d findings)" % (row["path"], row["findings"]))
+            for row in result["flagged"]:
+                Console().print("flagged (unowned, not written): %s (%d finding%s)"
+                                % (row["path"], row["findings"], "" if row["findings"] == 1 else "s"))
             for row in result["skipped"]:
                 Console().print("skipped: %s (%s)" % (row["path"], row["reason"]))
             for row in result["incomplete"]:
