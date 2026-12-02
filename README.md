@@ -206,6 +206,7 @@ Pass the returned `next_cursor` as `--since` to read later events. Give agents r
 - [Usage guide](docs/USAGE.md): supported environments, scanning and tickets, probing and constrained approvals, caching, update commands and recovery.
 - [Design contract](docs/DESIGN.md): modules and the behavior to preserve.
 - `netwatch --help` or `netwatch COMMAND --help`: command arguments.
+- `man netwatch`: the same surface as a manual page, installed with the package.
 
 Data lives in `~/.local/state/netwatch/state.db`. To use another database, put `--db /path/to/state.db` before the command.
 

@@ -27,7 +27,7 @@ From a checkout you can also let the bundled script do the environment work:
 
 It creates `.venv` with Python 3.12+ and installs the pinned requirements plus netwatch itself in editable mode, then runs the command. The install happens once: later runs only compare `pyproject.toml` and `requirements.lock` against a stamp inside the environment and start immediately. Progress notes go to stderr, so `--json` output stays clean. `NETWATCH_VENV`, `NETWATCH_PYTHON`, `NETWATCH_SETUP=always` and `NETWATCH_QUIET=0` change where it builds, which interpreter it uses, whether it reinstalls, and whether you see the installer work.
 
-Running `netwatch` with no command prints an overview of the daily loop, the commands, the supported kinds and where state lives.
+Running `netwatch` with no command prints an overview of the daily loop, the commands, the supported kinds and where state lives. The same text is in `man netwatch` once the package installs its manual page, and `netwatch COMMAND --help` lists the options of one command.
 
 On a Mac, read the [macOS guide](MACOS.md) first. It covers Homebrew coverage, host setup and updating on macOS, and this manual links to it rather than repeating it.
 
@@ -214,7 +214,7 @@ A repo-lane checkout gets one file, `.netwatch`, holding what netwatch found and
 
 Findings are `unpinned` (a manifest with no lockfile), `not_revertible` (a lockfile that is uncommitted), `drifted` (a lockfile that differs from the committed state) and `advisory` (a known-vulnerable resolved version, with the OSV id, the source lockfile and any fixed versions). Staleness — a lockfile untouched for 90 days — is a **lead**, not a finding: netwatch does not claim an old lockfile is vulnerable.
 
-Automatic writes stay inside repos netwatch can claim: a `github.com` remote whose owner is the authenticated `gh` account or a name passed with `--handle`. Anything else is listed and skipped, never written. To write a ticket into a repository you do not own, ask for it:
+Automatic writes stay inside repos netwatch can claim: a `github.com` remote whose owner is the authenticated `gh` account or a name passed with `--handle`. Anything else is listed and skipped, never written. To see what an unowned checkout holds without touching it, add `--flag-unowned` to the scan: netwatch reads it, reports its findings, and writes nothing into it. To write a ticket into a repository you do not own, ask for it:
 
 ```bash
 netwatch report ~/src/someone-elses-project
@@ -259,6 +259,7 @@ Global flags (`--json`, `--db`) go before the command. Status returns the saved 
 | `scan ROOT --list` | Classify what a root contains. No `git`, no `gh`, no package tools, and it does not open the database. |
 | `scan ROOT` | Also run `git` reads in each classified checkout, query OSV for lockfile-resolved versions, and write tickets into owned repos. |
 | `report PATH` | The same reads and one ticket write for a single checkout, whatever its owner. |
+| `scan ROOT --flag-unowned` | Also read the checkouts the account does not own and report what they hold. Writes nothing into them. |
 
 Ubuntu and Arch checks download public feeds. Python/npm checks query `api.osv.dev` with package names and versions. Package managers may contact their repositories during update discovery.
 

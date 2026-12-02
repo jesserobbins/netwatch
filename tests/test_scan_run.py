@@ -109,6 +109,43 @@ class RunTests(unittest.TestCase):
         self.assertEqual([Path(s["path"]).resolve() for s in result["skipped"]],
                          [self.foreign.resolve()])
 
+    def test_an_unowned_repo_is_skipped_by_default_without_being_read(self):
+        result = self.run_scan()
+        self.assertEqual([Path(s["path"]).resolve() for s in result["skipped"]],
+                         [self.foreign.resolve()])
+        self.assertEqual(result.get("flagged"), [])
+
+    def test_flagging_assesses_an_unowned_repo_and_writes_nothing(self):
+        (self.foreign / "package.json").write_text('{"name":"y"}')
+        (self.foreign / "package-lock.json").write_text(json.dumps({
+            "name": "y", "lockfileVersion": 3,
+            "packages": {"": {"name": "y"}, "node_modules/left-pad": {"version": "1.0.0"}}}))
+        git(self.foreign, "add", "-A")
+        git(self.foreign, "commit", "-qm", "lock")
+        result = self.run_scan(flag_unowned=True)
+        self.assertFalse((self.foreign / ".netwatch").exists())
+        flagged = [Path(row["path"]).resolve() for row in result["flagged"]]
+        self.assertEqual(flagged, [self.foreign.resolve()])
+        self.assertNotIn(self.foreign.resolve(), [Path(s["path"]).resolve() for s in result["skipped"]])
+
+    def test_a_flagged_unowned_repo_reports_its_findings_without_a_ticket(self):
+        (self.foreign / "package.json").write_text('{"name":"y"}')
+        (self.foreign / "package-lock.json").write_text(json.dumps({
+            "name": "y", "lockfileVersion": 3,
+            "packages": {"": {"name": "y"}, "node_modules/left-pad": {"version": "1.0.0"}}}))
+        git(self.foreign, "add", "-A")
+        git(self.foreign, "commit", "-qm", "lock")
+        store = store_module.Store(self.state)
+        try:
+            result = scan.run(store, self.root, handles={"jesserobbins"},
+                              request=lambda url, body=None: {"vulns": []},
+                              flag_unowned=True, screen=lambda queries: [{"vulns": ["OSV-9"]} for _ in queries])
+        finally:
+            store.close()
+        row, = [r for r in result["flagged"] if Path(r["path"]).resolve() == self.foreign.resolve()]
+        self.assertGreaterEqual(row["findings"], 1)
+        self.assertFalse((self.foreign / ".netwatch").exists())
+
     def test_scan_records_the_root_normalized(self):
         self.run_scan()
         store = store_module.Store(self.state)

@@ -17,3 +17,6 @@ netwatch = "netwatch.cli:main"
 
 [tool.setuptools]
 packages = ["netwatch"]
+
+[tool.setuptools.data-files]
+"share/man/man1" = ["docs/netwatch.1"]

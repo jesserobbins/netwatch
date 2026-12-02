@@ -21,6 +21,8 @@ def main():
         for name in ("pyproject.toml", "README.md", "LICENSE", "requirements.lock", "MANIFEST.in"):
             shutil.copy2(root / name, source / name)
         shutil.copytree(root / "netwatch", source / "netwatch", ignore=shutil.ignore_patterns("__pycache__"))
+        (source / "docs").mkdir()
+        shutil.copy2(root / "docs" / "netwatch.1", source / "docs" / "netwatch.1")
         env = {**os.environ, "PIP_NO_INDEX": "1", "PYTHONDONTWRITEBYTECODE": "1"}
         def run(argv, cwd=tmp, *, network=False):
             p = subprocess.run(argv, cwd=cwd, env={**env, "PIP_NO_INDEX": "0" if network else "1"}, check=True, capture_output=True, text=True, timeout=90)
@@ -35,6 +37,8 @@ def main():
             assert metadata["Name"] == "netwatch"
             assert metadata["License-Expression"] == "Apache-2.0"
             assert "LICENSE" in metadata.get_all("License-File", [])
+            man_name, = (n for n in archive.namelist() if n.endswith("share/man/man1/netwatch.1"))
+            assert archive.read(man_name) == (root / "docs" / "netwatch.1").read_bytes()
             license_name, = (n for n in archive.namelist() if n.endswith(".dist-info/licenses/LICENSE"))
             assert archive.read(license_name) == license_bytes
         with tarfile.open(sdist) as archive:
