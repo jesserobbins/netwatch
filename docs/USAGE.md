@@ -1,5 +1,7 @@
 # Usage guide
 
+This guide documents this fork of netwatch. The fork's own design notes are kept outside this repository. Upstream is [lhl/netwatch](https://github.com/lhl/netwatch).
+
 ## Install and try
 
 Requires Python 3.12+ and Git. Install into a virtual environment:

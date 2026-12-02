@@ -2,6 +2,8 @@
 
 netwatch runs package tools locally or over SSH and stores observations in SQLite.
 
+This is a maintained fork of [lhl/netwatch](https://github.com/lhl/netwatch). The modules below are the fork's, and the behavior to preserve is the contract they are held to. Design notes for the fork's additions live outside this repository; the [macOS guide](MACOS.md) records the Homebrew rules that matter to a user.
+
 | Module | Responsibility |
 | --- | --- |
 | `adapters.py` | Collect installed packages, discover available updates and define update commands. |
