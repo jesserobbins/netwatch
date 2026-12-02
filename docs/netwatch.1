@@ -6,7 +6,9 @@ netwatch \- track vulnerabilities and available updates for machines, projects a
 [\fIGLOBAL OPTIONS\fR] \fICOMMAND\fR [\fIARGUMENTS\fR]
 .br
 .B netwatch
-with no command prints an overview of the loop, the commands and the supported kinds.
+with no command checks every registered environment and prints the result. It never
+previews and never applies. When nothing is registered it prints how to start, and offers
+a read-only look at the home directory when a person is at the terminal.
 .SH DESCRIPTION
 netwatch collects the installed packages of a registered environment, matches them
 against advisory sources, discovers available updates and stores the result in SQLite.
@@ -87,6 +89,9 @@ Write one ticket into a checkout, whatever its owner.
 .TP
 .B targets remove \fINAME\fR
 Retire a target and keep its history.
+.TP
+.B overview
+Print the overview of the loop, the commands and the supported kinds.
 .TP
 .B demo
 Run a simulated check and update against temporary state. No network request, no change

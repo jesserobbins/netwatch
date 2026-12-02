@@ -15,15 +15,15 @@ def run(argv):
 
 
 class OverviewTests(unittest.TestCase):
-    def test_a_bare_invocation_prints_the_overview_and_succeeds(self):
-        code, text = run([])
+    def test_the_overview_command_prints_the_overview_and_succeeds(self):
+        code, text = run(["overview"])
         self.assertEqual(code, 0)
         for word in ("Usage", "The loop", "scan", "check", "preview", "apply",
                      "targets remove", "uvtool", "pipx", "state.db"):
             self.assertIn(word, text, word)
 
     def test_it_names_every_command_the_parser_accepts(self):
-        _, text = run([])
+        _, text = run(["overview"])
         parser = cli.parser()
         subparsers = next(action for action in parser._actions
                           if getattr(action, "choices", None)
@@ -31,14 +31,14 @@ class OverviewTests(unittest.TestCase):
         for command in subparsers.choices:
             self.assertIn(command, text, command)
 
-    def test_asking_for_help_never_creates_the_database(self):
+    def test_a_bare_invocation_never_creates_the_database_it_would_read(self):
         db = Path(tempfile.mkdtemp()) / "state.db"
         code, _ = run(["--db", str(db)])
         self.assertEqual(code, 0)
         self.assertFalse(db.exists(), "the overview must not open or create the store")
 
     def test_the_overview_is_text_even_under_json(self):
-        code, text = run(["--json"])
+        code, text = run(["--json", "overview"])
         self.assertEqual(code, 0)
         self.assertIn("Usage", text)
         self.assertFalse(text.lstrip().startswith("{"), text[:40])

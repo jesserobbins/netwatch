@@ -126,6 +126,13 @@ A `scan` writes a ticket into every owned checkout it walks, so a temporary `--d
 - [x] The per-repo result names the path, the finding count and the advisory ids; the run records carry `flagged` and the count, so a later query can find them.
 - [x] Verification: 499 deterministic tests, plus a synthetic root with an unowned checkout that produced a flagged row and no `.netwatch` file. The manual page, `--help` and the usage table list the flag, and the help-surface test fails if one of them stops.
 
+## The loop by default
+
+- [x] Bare `netwatch` checks every registered environment, prints the report, and names the next step. It never previews and never applies.
+- [x] With nothing registered it prints how to start, and offers a read-only `scan --list` of the home directory when stdin and stdout are terminals. It does not create a database to find that out.
+- [x] `netwatch overview` keeps the overview reachable, and the manual page, the usage guide and the README say what the bare command now does.
+- [x] Verification: 505 deterministic tests, including that a bare run with no database creates none, that a bare run with a registered target writes one report, and that no prompt appears when stdin is not a terminal.
+
 ## Before using live updates
 
 Test package-manager commands, credentials, project layouts and recovery on disposable targets before enabling updates on working systems. Tool-venv upgrades have been exercised end to end in throwaway tool homes; OS package-manager updates have not been run live and remain unverified. Conda-native vulnerability matching and authoritative CachyOS matching remain unimplemented; inventory and update discovery are supported.

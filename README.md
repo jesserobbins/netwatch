@@ -35,7 +35,7 @@ Each one puts `netwatch` on your PATH. Check the install with a simulated run:
 netwatch demo
 ```
 
-The demo checks and updates a synthetic package in temporary state. It makes no network request and changes no installed software.
+The demo checks and updates a synthetic package in temporary state, and `netwatch` on its own checks every environment you registered. It makes no network request and changes no installed software.
 
 ## What it does
 
