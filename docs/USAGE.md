@@ -254,6 +254,7 @@ Global flags (`--json`, `--db`) go before the command. Status returns the saved 
 | `check NAME --refresh` | Also fetch fresh advisories. |
 | `check NAME --offline` | Still collect inventory, including over SSH. Use fresh cached advisories and skip update discovery. |
 | `check NAME --context` | Also fetch/cache cve.now context and locally match pwn.watch incidents and Cloudflare Zero Wire briefings. |
+| `check NAME --in-use` | Also read the process table and the loaded launchd jobs, and report which flagged packages are running. |
 | `status NAME` | Read stored results without connecting. |
 | `scan ROOT --list` | Classify what a root contains. No `git`, no `gh`, no package tools, and it does not open the database. |
 | `scan ROOT` | Also run `git` reads in each classified checkout, query OSV for lockfile-resolved versions, and write tickets into owned repos. |
@@ -264,6 +265,22 @@ Ubuntu and Arch checks download public feeds. Python/npm checks query `api.osv.d
 The Ubuntu feed was about 354 MB at the 2026-10-23 check. netwatch caches about 7 MB of Noble data, but download and decoding need more memory than the cache size.
 
 `check` exits 1 when collection, advisory checking or update discovery is incomplete, including when `--offline` skips update discovery. Requested context that fails or reaches its lookup limit also causes exit 1, independently of `advisory_check_ok`. Earlier findings and update observations are retained with their timestamps; the report identifies the failed or skipped step.
+
+### In-use evidence
+
+`check --in-use` also asks the target what is running. It runs two commands, `ps -Ao pid,lstart,comm` and `launchctl list`, and nothing else.
+
+A process whose path sits inside an installed keg is that keg, and its pid names the launchd job that owns it. The report then shows the job, and one suggestion: restart it after the upgrade, because the job keeps the old code until it reloads. netwatch prints that line and never runs it. The saved plan does not contain it.
+
+| State | Meaning |
+| --- | --- |
+| `observed` | both reads answered |
+| `partial` | one read answered |
+| `unavailable` | neither read answered |
+
+An observation that failed says "not evidence that nothing is running", because an empty process table is not a clean host. The observation never changes `advisory_check_ok` and never changes the exit status.
+
+Tool-venv targets do not report process evidence yet.
 
 ### Optional security context
 

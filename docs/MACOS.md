@@ -179,7 +179,9 @@ problems named, and a failure that changed nothing returns the plan to
 `proposed` so you can retry.
 
 Check services and restart requirements yourself. netwatch does not restart
-services and does not roll back.
+services and does not roll back. `check --in-use` makes that easier on a Mac: it
+names the launchd jobs still running a keg you upgraded, so the restart is on
+the page instead of in your head.
 
 ## When something looks wrong
 

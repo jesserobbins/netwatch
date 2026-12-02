@@ -24,7 +24,7 @@ def runner_for(outputs):
 
 PS = """  PID STARTED                      COMM
   501 Mon Dec  1 08:12:03 2026     /opt/homebrew/Cellar/openssl@3/3.5.0/bin/openssl
-  502 Mon Dec  1 09:00:00 2026     /Users/jesse/.local/share/uv/tools/ruff/bin/python
+  502 Mon Dec  1 09:00:00 2026     /Users/example/.local/share/uv/tools/ruff/bin/python
   503 Mon Dec  1 09:01:00 2026     /Applications/Some App.app/Contents/MacOS/Some App
   504 Mon Dec  1 09:02:00 2026     (launchd)
 """

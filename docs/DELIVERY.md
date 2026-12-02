@@ -110,6 +110,16 @@ Not exercised:
 
 A `scan` writes a ticket into every owned checkout it walks, so a temporary `--db` does not sandbox it. Exercise a scan against a synthetic root.
 
+## In-use observations
+
+- [x] `check --in-use` reads `ps -Ao pid,lstart,comm` and `launchctl list` on the target, opt-in like `--context`, so a check that does not ask pays for no extra command.
+- [x] A process under a keg is that keg, and its pid names the launchd job that owns it. A process under a tool venv is that venv, joined on the realpath, with the probe token deciding `bound` or `unmatched`.
+- [x] Three coverage states and no clean one. The "not evidence that nothing is running" clause lives in the renderer, so a JSON report stays a data structure.
+- [x] A restart line is printed for a named job and never run. It is not in the plan body, so an approved plan cannot carry it.
+- [x] A changed observation set writes one `in_use_changed` event per report; an unchanged one writes nothing. The observation never touches `advisory_check_ok` or the exit status.
+- [x] Verification: 490 deterministic tests, worklog checked, links and anchors resolved, every fenced bash block parsed, no private path in tracked files.
+- [ ] Not exercised: the tool-venv join is not wired into `check` yet, so a venv target reports no process evidence. No live `check --in-use` has run against a Mac with a launchd job.
+
 ## Before using live updates
 
 Test package-manager commands, credentials, project layouts and recovery on disposable targets before enabling updates on working systems. Tool-venv upgrades have been exercised end to end in throwaway tool homes; OS package-manager updates have not been run live and remain unverified. Conda-native vulnerability matching and authoritative CachyOS matching remain unimplemented; inventory and update discovery are supported.
