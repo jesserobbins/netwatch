@@ -8,7 +8,7 @@ Read [docs/USAGE.md](docs/USAGE.md) for installation, environment registration, 
 
 `scan ROOT --list` is the safe way to look at an unfamiliar root: it reads directory structure only and never opens the database. A real `scan ROOT` runs git inside each classified checkout and writes tickets only into repos the configured account owns. `report PATH` writes one ticket anywhere on request. Registration is a separate, explicit `scan ROOT --register …` step.
 
-Start with `netwatch list` and `netwatch status` to inspect saved state without contacting targets. Use `netwatch --json status` and `netwatch --json history --since 0` for structured results. Run `check` only for authorized targets, and `apply` only after explicit update approval. `netwatch demo` exercises a temporary simulation without network or package changes.
+A bare `netwatch` runs the loop: it checks every registered environment, which contacts every target. Use `netwatch list` and `netwatch status` to inspect saved state without contacting anything, and `netwatch --json status` or `netwatch --json history --since 0` for structured results. `netwatch overview` prints the command map. `apply` still needs explicit update approval. `netwatch demo` exercises a temporary simulation without network or package changes.
 
 ## Work
 
