@@ -2,6 +2,8 @@
 
 netwatch tracks vulnerabilities and available updates across your machines and development environments, then lets you review and apply updates.
 
+This is a maintained fork of [lhl/netwatch](https://github.com/lhl/netwatch). The upstream tool collects inventory, matches advisories and applies updates through the package manager. This fork keeps that contract and extends it in four places. See [why this fork](#why-this-fork).
+
 - Checks Ubuntu, Arch/CachyOS, conda/mamba, uv, npm and Homebrew environments locally or over SSH, plus uv-tool and pipx tool venvs by path.
 - Gets Homebrew advisories for formulae from Homebrew's own scan, and tracks casks for updates only.
 - Matches installed packages against Canonical, Arch and OSV advisories.
@@ -11,6 +13,19 @@ netwatch tracks vulnerabilities and available updates across your machines and d
 - Stores findings and history in SQLite, with text and JSON output for you or your agent.
 
 ![netwatch status showing package findings, reported severity and available updates](docs/status-screenshot.png)
+
+## Why this fork
+
+I run netwatch on a Mac and on a set of agent tool venvs. Upstream was built for Linux package managers, so I added what a Mac and an agent-heavy machine need. The additions report coverage gaps instead of hiding them.
+
+- A `brew` kind with per-formula coverage. Homebrew's own scanner is the source. A formula the scan skipped keeps its earlier finding and stays marked unknown. A keg whose formula cannot be loaded stays in the inventory and is never counted as clean. Casks are collected and updated, and no scanner reads them.
+- `scan <root>`, which walks a filesystem and sorts what it finds into two lanes. A manager-owned venv can be registered and upgraded. A git checkout is never a target. It gets one `.netwatch` ticket that lists lockfile drift, an unpinned manifest and vulnerable locked versions. Nothing is registered without `--register`, and `--list` touches nothing.
+- `uvtool` and `pipx` kinds, upgraded under an approval that is bound to one installation. A probe token inside the venv ties the approval to that venv. Apply refuses if the token changed. The install runs as one constrained command under the bounds the environment declares.
+- Batched advisory screening. A scan asks OSV about every locked package in pages of up to 1000, and asks for per-package detail only where an advisory exists. On a tree of about 1,700 locked packages, the screen and the detail queries took 27.2 s on the first run. A repeat inside the hour took 2.0 s. The earlier code sent about 1,200 single-package requests over about two and a half minutes.
+
+The fork also ships `netwatch-run.sh`, which builds the virtual environment once and then starts in about a quarter of a second.
+
+The fork does not scan casks. It does not support MacPorts, and it does not assess the App Store or Xcode content. The [macOS guide](docs/MACOS.md) names each limit.
 
 ## Quick start
 

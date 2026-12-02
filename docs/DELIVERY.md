@@ -90,6 +90,26 @@ Tracks implementation and verification for Ubuntu, Arch/CachyOS, conda/mamba, uv
 - [x] Name the guide in `netwatch`'s overview, in `docs/DESIGN.md` as the owner of the Homebrew contract, and in `AGENTS.md`'s reading list.
 - [x] Verify: every relative link and anchor resolves, every fenced bash block parses, the public paths carry no local or private path, and 449 tests pass.
 
+## The fork's additions and their evidence
+
+This repository is a maintained fork. These additions came after upstream publication, and each one records what was exercised and what was not.
+
+Exercised on a real host:
+
+- The `brew` kind: inventory, update discovery and Homebrew's own scan. The per-formula accounting kept a finding for a skipped formula. An account with `id -u` 0 was refused.
+- The `uvtool` and `pipx` kinds: a uv-tool upgrade from 0.8.0 to 0.17.6, and pipx upgrades, in throwaway tool homes. Each result was read back from the venv's own interpreter. A replaced probe refused the approval. A malformed probe, a recovery and an `unresolved_path` transition reproduced through the CLI.
+- `scan`: a walk of a real tree, the two lanes, stored runs and registration from a run. The batched screen was timed on about 1,700 locked packages.
+- `netwatch-run.sh`: a warm start of about a quarter of a second after the one-time build.
+
+Not exercised:
+
+- OS package-manager updates through `apply` on Ubuntu, Arch or CachyOS. These paths have deterministic tests only.
+- A cask upgrade end to end. Casks produce inventory and updates, and no advisory.
+- MacPorts. There is no `macports` kind.
+- A live `check` against a Mac reached over SSH.
+
+A `scan` writes a ticket into every owned checkout it walks, so a temporary `--db` does not sandbox it. Exercise a scan against a synthetic root.
+
 ## Before using live updates
 
 Test package-manager commands, credentials, project layouts and recovery on disposable targets before enabling updates on working systems. Tool-venv upgrades have been exercised end to end in throwaway tool homes; OS package-manager updates have not been run live and remain unverified. Conda-native vulnerability matching and authoritative CachyOS matching remain unimplemented; inventory and update discovery are supported.
