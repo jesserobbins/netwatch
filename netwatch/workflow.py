@@ -3,7 +3,7 @@ import json
 import os
 import time
 
-from . import adapters, lifecycle, sources
+from . import adapters, inuse, lifecycle, sources
 from .core import Error, canonical, digest
 
 
@@ -48,7 +48,13 @@ def busy_plan(store, t):
     return None
 
 
-def check(store, t, *, offline=False, refresh=False, refreshed=None, context=False, runner=adapters.run, request=sources.fetch):
+
+def _in_use_counts(section):
+    """What a history event compares: the state and the set of identities in use."""
+    return (section.get("state"), sorted(str(item.get("identity")) for item in section.get("items") or []))
+
+
+def check(store, t, *, offline=False, refresh=False, refreshed=None, context=False, in_use=False, runner=adapters.run, request=sources.fetch):
     if t["kind"] not in adapters.KINDS:
         # A stage-2 build can hold targets whose kind lands in a later stage. Say so for
         # that target only: a registered environment netwatch cannot observe yet is a
@@ -136,6 +142,16 @@ def check(store, t, *, offline=False, refresh=False, refreshed=None, context=Fal
         linked = [*carried, *findings] if carried else findings
         report["context"] = sources.context(packages, linked, store, offline=offline, refresh=refresh,
                                             refreshed=refreshed, request=request)
+    if in_use:
+        section = inuse.observe(t, packages, findings, runner=runner)
+        if section is not None:
+            previous_report = store.latest(t["name"])
+            report["in_use"] = section
+            before = (previous_report or {}).get("in_use") or {}
+            if _in_use_counts(before) != _in_use_counts(section):
+                store.event(t["name"], "in_use_changed", {"state": section["state"],
+                                                          "items": len(section["items"]),
+                                                          "before": len(before.get("items") or [])})
     return store.save_scan(t["name"], report)
 
 
