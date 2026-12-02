@@ -7,7 +7,7 @@ This guide documents this fork of netwatch. The fork's own design notes are kept
 Requires Python 3.12+ and Git. Install into a virtual environment:
 
 ```bash
-git clone https://github.com/lhl/netwatch.git
+git clone https://github.com/jesserobbins/netwatch.git
 cd netwatch
 python3 -m venv .venv
 . .venv/bin/activate

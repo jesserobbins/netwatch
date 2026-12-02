@@ -1,8 +1,43 @@
 # netwatch
 
+> [!WARNING]
+> This is an experimental fork of [lhl/netwatch](https://github.com/lhl/netwatch). It is maintained for my own machines and agents, and it changes without notice. It adds a Homebrew kind, a filesystem scan that writes repo tickets, tool-venv upgrades under bound approvals, and batched OSV screening. Some of that has run on a real host and some has not: [the delivery checklist](docs/DELIVERY.md#the-forks-additions-and-their-evidence) says which. Use upstream if you want the tool that other people run.
+
 netwatch tracks vulnerabilities and available updates across your machines and development environments, then lets you review and apply updates.
 
-This is a maintained fork of [lhl/netwatch](https://github.com/lhl/netwatch). The upstream tool collects inventory, matches advisories and applies updates through the package manager. This fork keeps that contract and extends it in four places. See [why this fork](#why-this-fork).
+## Install
+
+With uv, straight from the repository:
+
+```bash
+uv tool install git+https://github.com/jesserobbins/netwatch
+```
+
+With pipx:
+
+```bash
+git clone https://github.com/jesserobbins/netwatch.git
+cd netwatch
+pipx install .
+```
+
+From a checkout, with the bundled script building the environment:
+
+```bash
+git clone https://github.com/jesserobbins/netwatch.git
+cd netwatch
+./netwatch-run.sh
+```
+
+Each one puts `netwatch` on your PATH. Check the install with a simulated run:
+
+```bash
+netwatch demo
+```
+
+The demo checks and updates a synthetic package in temporary state. It makes no network request and changes no installed software.
+
+## What it does
 
 - Checks Ubuntu, Arch/CachyOS, conda/mamba, uv, npm and Homebrew environments locally or over SSH, plus uv-tool and pipx tool venvs by path.
 - Gets Homebrew advisories for formulae from Homebrew's own scan, and tracks casks for updates only.
@@ -27,22 +62,20 @@ The fork also ships `netwatch-run.sh`, which builds the virtual environment once
 
 The fork does not scan casks. It does not support MacPorts, and it does not assess the App Store or Xcode content. The [macOS guide](docs/MACOS.md) names each limit.
 
-## Quick start
+## Work from a checkout
 
-Requires Python 3.12+ and Git.
+Requirements are Python 3.12+ and Git. Use this when you want to change netwatch rather than run it:
 
 ```bash
-git clone https://github.com/lhl/netwatch.git
+git clone https://github.com/jesserobbins/netwatch.git
 cd netwatch
 python3 -m venv .venv
 . .venv/bin/activate
+python3 -m pip install --require-hashes -r requirements.lock
 python3 -m pip install .
-netwatch demo
 ```
 
-The demo checks and updates a synthetic package in temporary state without making network requests or changing your installed software.
-
-To skip the environment steps, run the bundled script — it builds `.venv`, installs the pinned dependencies and netwatch, and starts it:
+The bundled script does the same work and then runs the command. It builds `.venv`, installs the pinned dependencies and netwatch, and starts:
 
 ```bash
 ./netwatch-run.sh          # prints the overview: the daily loop, commands and kinds
