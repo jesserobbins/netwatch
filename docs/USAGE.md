@@ -72,6 +72,8 @@ Homebrew formulae get advisories from Homebrew's own OSV scan, reported per form
 
 The same walk that finds project venvs finds the tool venvs a Mac already has, under `~/.local/share/uv/tools` and `~/.local/pipx/venvs`. Scan those roots rather than your home directory.
 
+An agent that sets this up on a schedule should read the [agent playbook](AGENT-PLAYBOOK.md): setup, `scripts/netwatch-daily.sh`, the decision packet and the apply gate.
+
 The [macOS guide](MACOS.md) covers the rest: what is and is not covered, reading a Homebrew report formula by formula, what an approved upgrade runs, and what to do when a check comes back incomplete.
 
 ### Linux

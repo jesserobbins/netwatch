@@ -207,6 +207,7 @@ Pass the returned `next_cursor` as `--since` to read later events. Give agents r
 - [Design contract](docs/DESIGN.md): modules and the behavior to preserve.
 - `netwatch --help` or `netwatch COMMAND --help`: command arguments.
 - `man netwatch`: the same surface as a manual page, installed with the package.
+- [Agent playbook](docs/AGENT-PLAYBOOK.md): setup, a scheduled run, the decision packet and the apply gate for agents.
 
 Data lives in `~/.local/state/netwatch/state.db`. To use another database, put `--db /path/to/state.db` before the command.
 

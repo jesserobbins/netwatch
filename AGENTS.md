@@ -4,7 +4,7 @@ netwatch is a small Python/SQLite CLI for maintained environments, cached adviso
 
 ## Using netwatch
 
-Read [docs/USAGE.md](docs/USAGE.md) for installation, environment registration, scanning and repo tickets, checks, status/history queries, update approval and recovery. It is the operating manual for users and agents. [docs/MACOS.md](docs/MACOS.md) is the same contract for a Mac: Homebrew coverage, host setup, updating and troubleshooting. [README.md](README.md) gives the quick start; [docs/DESIGN.md](docs/DESIGN.md) describes the modules and the behavior to preserve.
+Read [docs/AGENT-PLAYBOOK.md](docs/AGENT-PLAYBOOK.md) first if you are setting netwatch up or scheduling it: setup, the read-only loop, `scripts/netwatch-daily.sh`, the decision packet, and the rule that an agent never runs `apply`. Read [docs/USAGE.md](docs/USAGE.md) for installation, environment registration, scanning and repo tickets, checks, status/history queries, update approval and recovery. It is the operating manual for users and agents. [docs/MACOS.md](docs/MACOS.md) is the same contract for a Mac: Homebrew coverage, host setup, updating and troubleshooting. [README.md](README.md) gives the quick start; [docs/DESIGN.md](docs/DESIGN.md) describes the modules and the behavior to preserve.
 
 `scan ROOT --list` is the safe way to look at an unfamiliar root: it reads directory structure only and never opens the database. A real `scan ROOT` runs git inside each classified checkout and writes tickets only into repos the configured account owns. `report PATH` writes one ticket anywhere on request. Registration is a separate, explicit `scan ROOT --register …` step.
 
