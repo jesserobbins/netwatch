@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -64,6 +65,68 @@ class LoopByDefaultTests(unittest.TestCase):
         code, text = run(["--db", str(self.path)], runner=DemoRunner(),
                          request=lambda url, body=None: canonical(NOTICE))
         self.assertIn("netwatch preview host", text)
+
+    def test_it_explains_what_it_is_about_to_do_before_it_starts(self):
+        store = Store(self.path)
+        t = adapters.target("host", "ubuntu")
+        store.add_target(t["kind"], t)
+        store.close()
+        errors = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(errors):
+            cli.main(["--db", str(self.path)], runner=DemoRunner(),
+                     request=lambda url, body=None: canonical(NOTICE))
+        first = errors.getvalue().splitlines()[0]
+        self.assertIn("every registered environment", first)
+        self.assertIn("contacts", first)
+
+    def test_the_opening_line_says_how_many_and_how_to_stop_it(self):
+        store = Store(self.path)
+        for name in ("one", "two"):
+            t = adapters.target(name, "ubuntu")
+            store.add_target(t["kind"], t)
+        store.close()
+        errors = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(errors):
+            cli.main(["--db", str(self.path)], runner=DemoRunner(),
+                     request=lambda url, body=None: canonical(NOTICE))
+        first = errors.getvalue().splitlines()[0]
+        self.assertIn("2 environments", first)
+        self.assertIn("--quiet", first)
+
+    def test_the_opening_line_says_what_it_is_doing_while_it_works(self):
+        store = Store(self.path)
+        t = adapters.target("host", "ubuntu")
+        store.add_target(t["kind"], t)
+        store.close()
+        errors = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(errors):
+            cli.main(["--db", str(self.path)], runner=DemoRunner(),
+                     request=lambda url, body=None: canonical(NOTICE))
+        self.assertIn("checking host", errors.getvalue())
+        self.assertIn("checked host", errors.getvalue())
+
+    def test_quiet_suppresses_the_progress_lines(self):
+        store = Store(self.path)
+        t = adapters.target("host", "ubuntu")
+        store.add_target(t["kind"], t)
+        store.close()
+        errors = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(errors):
+            cli.main(["--db", str(self.path), "check", "--quiet"], runner=DemoRunner(),
+                     request=lambda url, body=None: canonical(NOTICE))
+        self.assertEqual(errors.getvalue(), "")
+
+    def test_json_stays_clean_with_progress_on_stderr(self):
+        store = Store(self.path)
+        t = adapters.target("host", "ubuntu")
+        store.add_target(t["kind"], t)
+        store.close()
+        out, errors = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(errors):
+            cli.main(["--db", str(self.path), "--json"], runner=DemoRunner(),
+                     request=lambda url, body=None: canonical(NOTICE))
+        json.loads(out.getvalue())
+        self.assertIn("checking host", errors.getvalue())
 
     def test_the_overview_is_still_reachable(self):
         code, text = run(["overview"])

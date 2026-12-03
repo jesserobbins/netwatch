@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import sys
+import time
 from rich.console import Console
 from rich.text import Text
 from rich.table import Table
@@ -105,6 +106,8 @@ def parser():
     check.add_argument("name", nargs="?", help="omit to check all registered environments")
     check.add_argument("--all", action="store_true", help="show all finding, context and update rows")
     check.add_argument("--context", action="store_true", help="add cve.now CVE context, pwn.watch incident leads and Cloudflare Zero Wire briefings")
+    check.add_argument("--quiet", action="store_true",
+                       help="no progress lines on stderr; the report still prints")
     check.add_argument("--in-use", action="store_true", dest="in_use", help="observe which flagged packages are running, and which launchd job would keep running the old keg after an upgrade")
     mode = check.add_mutually_exclusive_group()
     mode.add_argument("--offline", action="store_true", help="use fresh advisory cache; still collects inventory over SSH")
@@ -240,8 +243,21 @@ def dispatch(args, store, runner, request):
     if args.command in ("check", "status"):
         targets = [store.target(args.name)] if args.name else store.targets()
         results, refreshed = [], set()
+        quiet = getattr(args, "quiet", False)
+        def note(message):
+            # A check can take twenty seconds per target. Say so on stderr, so a quiet
+            # terminal is never mistaken for a hung one, and keep stdout clean for --json.
+            if not quiet:
+                sys.stderr.write(message + "\n")
+                sys.stderr.flush()
+        if args.command == "check" and targets:
+            note("netwatch: checking every registered environment: %d environment%s. "
+                 "This contacts each target and changes nothing. --quiet hides these lines."
+                 % (len(targets), "" if len(targets) == 1 else "s"))
         for t in targets:
             if args.command == "check":
+                started = time.monotonic()
+                note("checking %s (%s on %s)" % (t["name"], t["kind"], t.get("host", "local")))
                 try:
                     if t["kind"] in VENV_KINDS:
                         venvflow.check(store, t, runner=one_argv(runner, t, state_dir_for(args)),
@@ -249,8 +265,18 @@ def dispatch(args, store, runner, request):
                     else:
                         workflow.check(store, t, offline=args.offline, refresh=args.refresh, refreshed=refreshed, context=args.context, in_use=args.in_use, runner=runner, request=request)
                 except Error as exc:
+                    note("  %s: failed after %.1fs" % (t["name"], time.monotonic() - started))
                     results.append({**status(store, t), "error": str(exc)})
                     continue
+                row = status(store, t)
+                report = row.get("report") or {}
+                affected = len({f.get("package") for f in report.get("findings") or []
+                                if f.get("state") == "affected"})
+                note("  checked %s in %.1fs: %d affected, %d updates"
+                     % (t["name"], time.monotonic() - started, affected,
+                        len(report.get("updates") or [])))
+                results.append(row)
+                continue
             results.append(status(store, t))
         return results
     if args.command == "history":
@@ -573,7 +599,7 @@ def main(argv=None, *, runner=adapters.run, request=sources.fetch):
         # never applies: an update still needs an operator to approve it.
         args.command = "check"
         args.name = None
-        for field in ("offline", "refresh", "context", "in_use", "all"):
+        for field in ("offline", "refresh", "context", "in_use", "all", "quiet"):
             setattr(args, field, False)
     store = None
     try:
@@ -631,7 +657,7 @@ def main(argv=None, *, runner=adapters.run, request=sources.fetch):
             store = Store(args.db)
             result = dispatch(args, store, runner, request)
         display(result, args.json, show_all=getattr(args, "all", False))
-        if loop:
+        if loop and not args.json:
             names = [row["target"]["name"] for row in result
                      if isinstance(row, dict) and isinstance(row.get("target"), dict)]
             for name_ in names[:1]:

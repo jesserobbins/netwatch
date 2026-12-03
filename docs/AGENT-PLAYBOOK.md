@@ -34,7 +34,7 @@ netwatch --json status NAME --all          # complete records for one target
 netwatch history --name NAME               # changes and attempts
 ```
 
-A bare `netwatch` runs `check` for every target. An agent that only needs to read
+A bare `netwatch` prints what it is about to do, then runs `check` for every target. Progress and timings go to stderr, so a silent terminal is a slow target and not a hung one. An agent that only needs to read
 should call `list` and `status`, because they never contact a target.
 
 `check` exits 1 when a check is incomplete. Retained findings are not a clean result.
