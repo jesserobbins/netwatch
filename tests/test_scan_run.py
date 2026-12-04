@@ -433,8 +433,20 @@ class EmptyRootCoachingTests(unittest.TestCase):
         # The normal summary with its run ID comes first; the guidance follows it.
         self.assertRegex(out, r"scan run \d+: 0 repos, 0 user-lane, 0 unclassified")
         self.assertIn("Nothing found under %s: no tool venvs and no git checkouts." % empty, out)
-        self.assertIn("--register", out)
-        self.assertIn("netwatch add", out)
+        # Registering an index of a root that just listed nothing is impossible;
+        # the advice must be followable as printed.
+        self.assertNotIn("--register", out)
+        self.assertIn("Try another root", out)
+        self.assertIn("netwatch add laptop brew", out)
+
+    def test_the_empty_root_advice_parses_when_followed(self):
+        """The printed way out works: the add line in the advice parses."""
+        empty = self.root / "empty"
+        empty.mkdir()
+        code, out, err = self.run_cli(["--db", str(self.state), "scan", str(empty)])
+        self.assertEqual(code, 0)
+        code, out, err = self.run_cli(["--db", str(self.state), "add", "laptop", "brew"])
+        self.assertEqual(code, 0, err)
 
     def test_the_empty_root_guidance_also_rides_the_quiet_path(self):
         empty = self.root / "empty"

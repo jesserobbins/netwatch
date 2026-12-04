@@ -83,11 +83,16 @@ class ListOnlyTests(unittest.TestCase):
         """An empty --list is not an error and not a scan: say so, touch nothing."""
         empty = self.root / "empty"
         empty.mkdir()
-        with mock.patch("subprocess.run") as run, mock.patch("netwatch.store.Store") as store:
-            out = cli.main(["--db", str(self.root / "state.db"), "scan", str(empty), "--list"])
-        self.assertEqual(out, 0)
+        out = io.StringIO()
+        with mock.patch("subprocess.run") as run, mock.patch("netwatch.cli.Store") as store, \
+                contextlib.redirect_stdout(out):
+            code = cli.main(["--db", str(self.root / "state.db"), "scan", str(empty), "--list"])
+        self.assertEqual(code, 0)
         run.assert_not_called()
         store.assert_not_called()
+        # rich wraps at the terminal width, so compare on collapsed whitespace.
+        self.assertIn("Nothing to classify under %s: no tool venvs and no git checkouts." % empty,
+                      " ".join(out.getvalue().split()))
 
     def test_a_json_list_of_an_empty_root_prints_no_guidance(self):
         """--json --list stays the classification table: no human next-step text."""

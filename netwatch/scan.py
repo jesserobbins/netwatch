@@ -114,8 +114,7 @@ def empty_root_message(root) -> str:
     step, instead of leaving a bare `0 repos, 0 user-lane, 0 unclassified` line.
     """
     return ("Nothing found under %s: no tool venvs and no git checkouts.\n"
-            "Register targets with netwatch scan %s --register 1 3 once a scan lists rows, "
-            "or add one by hand: netwatch add laptop brew" % (root, root))
+            "Try another root, or add one by hand: netwatch add laptop brew" % root)
 
 
 def _row(item: Item, root: Path) -> tuple:

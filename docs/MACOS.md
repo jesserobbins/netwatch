@@ -34,16 +34,15 @@ and looking for `vulns` in the output. It never reads a version number. A
 Homebrew without that command produces an incomplete advisory check, not a clean
 one. [Reading a Homebrew report](#reading-a-homebrew-report) covers the result.
 
-The `vulns` command ships with Homebrew 7.x (`brew vulns`, backed by Homebrew's
-own OSV scanner). Update Homebrew itself first, then verify the command exists:
+Update Homebrew itself first, then verify the command exists:
 
 ```bash
 brew update
 brew commands | grep vulns
 ```
 
-The second command must print `vulns`. If it prints nothing, the Homebrew
-installation is older than 7.x and its scan is not available to netwatch.
+The second command must print `vulns`; if it does not, the scanner is
+unavailable on this install and netwatch cannot assess Homebrew packages.
 
 Homebrew lives at `/opt/homebrew` on Apple silicon and at `/usr/local` on Intel.
 A non-interactive command has no login shell, so neither prefix is on its

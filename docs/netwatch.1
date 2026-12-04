@@ -74,6 +74,7 @@ Examples: netwatch add laptop brew (a Mac); netwatch add api uv \-\-path /srv/ap
 .TP
 .B list
 List registered environments.
+Example: netwatch list (what is registered).
 .TP
 .B check [\fINAME\fR] [\-\-all] [\-\-refresh | \-\-offline] [\-\-context] [\-\-in\-use]
 Collect inventory, advisory evidence and available updates for one environment or all of
@@ -82,10 +83,12 @@ Examples: netwatch check (every target); netwatch check laptop \-\-in\-use (what
 .TP
 .B status [\fINAME\fR] [\-\-all]
 Read saved reports without contacting a target.
+Example: netwatch status laptop \-\-all (cached report, expanded).
 .TP
 .B history [\-\-name \fINAME\fR] [\-\-since \fICURSOR\fR]
 Read the event history. One page holds up to 1000 events and a
 .IR next_cursor .
+Example: netwatch history \-\-name server (changes and attempts).
 .TP
 .B preview \fINAME\fR
 Save the update plan for an environment and print it. A plan expires after one hour.
@@ -99,6 +102,7 @@ Example: netwatch apply PLAN_ID \-\-yes (run what the preview showed).
 .TP
 .B resolve \fIPLAN_ID\fR \-\-note \fITEXT\fR
 Record recovery after an interrupted update and clear the block.
+Example: netwatch resolve \fIPLAN_ID\fR \-\-note 'recovered'.
 .TP
 .B scan \fIROOT\fR [\-\-list] [\-\-depth \fIN\fR] [\-\-exclude \fIPATTERN\fR] [\-\-register \fII\fR...] [\-\-run \fIID\fR] [\-\-handle \fINAME\fR] [\-\-flag\-unowned] [\-\-quiet]
 Classify what a root contains and write a ticket into each checkout netwatch can claim.
@@ -112,6 +116,7 @@ Example: netwatch report ~/src/some-checkout (one ticket).
 .TP
 .B targets remove \fINAME\fR
 Retire a target and keep its history.
+Example: netwatch targets remove old\-target.
 .TP
 .B overview
 Print the overview of the loop, the commands and the supported kinds.
@@ -119,6 +124,7 @@ Print the overview of the loop, the commands and the supported kinds.
 .B demo
 Run a simulated check and update against temporary state. No network request, no change
 to installed software.
+Example: netwatch demo (no network, no changes).
 .SH COMMAND OPTIONS
 .TP
 .B \-\-all

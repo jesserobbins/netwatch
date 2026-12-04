@@ -23,7 +23,7 @@ PITCH = "Track environments, security advisories and human-approved updates."
 
 LOOP_HELP = """\
 The loop
-  1  netwatch scan ~/GitHub --list            classify what a root contains; touches nothing
+  1  netwatch scan ~/GitHub --list              classify what a root contains; touches nothing
   2  netwatch scan ~/GitHub                     store the run; writes tickets into repos you own
   3  netwatch scan ~/GitHub --register 1 3      register chosen rows as targets
   4  netwatch check                             collect inventory, advisories and updates
@@ -44,6 +44,12 @@ EXAMPLES = {
     "preview": "Example: netwatch preview server (save plan, print it)",
     "apply": "Example: netwatch apply PLAN_ID --yes (run what the preview showed)",
     "report": "Example: netwatch report ~/src/some-checkout (one ticket)",
+    "status": "Example: netwatch status laptop --all (cached report, expanded)",
+    "history": "Example: netwatch history --name server (changes and attempts)",
+    "resolve": "Example: netwatch resolve PLAN_ID --note 'recovered'",
+    "targets": "Example: netwatch targets remove old-target",
+    "list": "Example: netwatch list (what is registered)",
+    "demo": "Example: netwatch demo (no network, no changes)",
 }
 
 OVERVIEW = """\
@@ -53,7 +59,7 @@ Usage
   netwatch [--db PATH] [--json] COMMAND [args]
 
 The loop
-  1  netwatch scan ~/GitHub --list            classify what a root contains; touches nothing
+  1  netwatch scan ~/GitHub --list              classify what a root contains; touches nothing
   2  netwatch scan ~/GitHub                     store the run; writes tickets into repos you own
   3  netwatch scan ~/GitHub --register 1 3      register chosen rows as targets
   4  netwatch check                             collect inventory, advisories and updates
@@ -135,7 +141,9 @@ def parser():
     add.add_argument("kind", choices=adapters.KINDS + adapters.VENV_KINDS)
     add.add_argument("--host", default="local", help="local or a configured SSH alias/user@host")
     add.add_argument("--path", help="absolute conda prefix or uv/npm project directory")
-    commands.add_parser("list", help="list explicitly registered environments")
+    commands.add_parser("list", help="list explicitly registered environments",
+                        description=EXAMPLES["list"],
+                        formatter_class=argparse.RawDescriptionHelpFormatter)
     check = commands.add_parser("check", help="collect inventory, query/cache advisories and discover updates",
                                 description=EXAMPLES["check"],
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -148,10 +156,14 @@ def parser():
     mode = check.add_mutually_exclusive_group()
     mode.add_argument("--offline", action="store_true", help="use fresh advisory cache; still collects inventory over SSH")
     mode.add_argument("--refresh", action="store_true", help="fetch fresh advisories instead of using the one-hour cache")
-    status = commands.add_parser("status", help="query cached reports without connecting")
+    status = commands.add_parser("status", help="query cached reports without connecting",
+                                 description=EXAMPLES["status"],
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     status.add_argument("name", nargs="?")
     status.add_argument("--all", action="store_true", help="show all finding, context and update rows")
-    history = commands.add_parser("history", help="query events, including changes, failures and update attempts")
+    history = commands.add_parser("history", help="query events, including changes, failures and update attempts",
+                                  description=EXAMPLES["history"],
+                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     history.add_argument("--name")
     history.add_argument("--since", type=int, default=0, help="event cursor; at most 1000 events per page")
     preview = commands.add_parser("preview", help="show/save environment-wide update commands and observed candidates",
@@ -163,10 +175,14 @@ def parser():
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     apply.add_argument("plan", type=int)
     apply.add_argument("--yes", action="store_true", help="explicitly approve the scope and commands shown by preview")
-    resolve = commands.add_parser("resolve", help="record manual recovery after inspecting an uncertain update")
+    resolve = commands.add_parser("resolve", help="record manual recovery after inspecting an uncertain update",
+                                  description=EXAMPLES["resolve"],
+                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     resolve.add_argument("plan", type=int)
     resolve.add_argument("--note", required=True)
-    commands.add_parser("demo", help="run a temporary simulated workflow; no network or package operations")
+    commands.add_parser("demo", help="run a temporary simulated workflow; no network or package operations",
+                        description=EXAMPLES["demo"],
+                        formatter_class=argparse.RawDescriptionHelpFormatter)
     commands.add_parser("overview", help="print the overview of the loop, commands and kinds")
     sc = commands.add_parser("scan", help="classify environments under a root; writes tickets into owned repos",
                              description=EXAMPLES["scan"],
@@ -185,7 +201,9 @@ def parser():
                     help="read checkouts you do not own and report their findings; never writes into them")
     sc.add_argument("--quiet", action="store_true",
                     help="no progress lines on stderr; the summary still prints")
-    tg = commands.add_parser("targets", help="retire a tracked target")
+    tg = commands.add_parser("targets", help="retire a tracked target",
+                             description=EXAMPLES["targets"],
+                             formatter_class=argparse.RawDescriptionHelpFormatter)
     tsub = tg.add_subparsers(dest="action", required=True)
     trem = tsub.add_parser("remove", help="retire a target; history and name are kept")
     trem.add_argument("name")

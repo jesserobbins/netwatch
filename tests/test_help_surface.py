@@ -1,6 +1,7 @@
 import contextlib
 import io
 import re
+import shlex
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -107,6 +108,12 @@ EXAMPLES = {
     "preview": "netwatch preview server (save plan, print it)",
     "apply": "netwatch apply PLAN_ID --yes (run what the preview showed)",
     "report": "netwatch report ~/src/some-checkout (one ticket)",
+    "status": "netwatch status laptop --all (cached report, expanded)",
+    "history": "netwatch history --name server (changes and attempts)",
+    "resolve": "netwatch resolve PLAN_ID --note 'recovered'",
+    "targets": "netwatch targets remove old-target",
+    "list": "netwatch list (what is registered)",
+    "demo": "netwatch demo (no network, no changes)",
 }
 
 
@@ -124,10 +131,21 @@ class LoopSequenceTests(unittest.TestCase):
 
     def test_the_help_loop_sequence_is_the_three_scan_steps(self):
         for text in (run(["--help"])[1], run(["overview"])[1]):
-            self.assertIn("netwatch scan ~/GitHub --list            classify what a root contains; touches nothing", text)
+            self.assertIn("netwatch scan ~/GitHub --list              classify what a root contains; touches nothing", text)
             self.assertIn("netwatch scan ~/GitHub                     store the run; writes tickets into repos you own", text)
             self.assertIn("netwatch scan ~/GitHub --register 1 3      register chosen rows as targets", text)
             self.assertNotIn("--register 1 3    register", text)
+
+    def test_the_loop_columns_align(self):
+        """Ragged description columns read as two lists; the loop aligns."""
+        for block in (cli.LOOP_HELP, cli.OVERVIEW):
+            cols = []
+            for line in block.splitlines():
+                m = re.match(r"\s+\d\s+(netwatch .*?)\s{2,}(\S.*)$", line)
+                if m:
+                    cols.append(line.index(m.group(2)))
+            self.assertEqual(len(cols), 6, block)
+            self.assertEqual(len(set(cols)), 1, block)
 
     def test_every_loop_surface_teaches_the_storing_scan(self):
         """Man page, empty-state help and the onboarding follow-up all put a
@@ -184,17 +202,38 @@ class ManPageExampleTests(unittest.TestCase):
     ]
 
     def test_every_man_page_example_parses(self):
-        import io
-        from unittest import mock
-        # The man page spells ~ for the home directory; the parser accepts it the
-        # same way for the examples that take a root.
+        # The argv list is derived from the page itself, so a drifting example
+        # fails here instead of silently diverging from this hardcoded list.
         text = (ROOT / "docs/netwatch.1").read_text().replace("\\-", "-")
-        for example in self.EXAMPLES:
-            with self.subTest(command=example):
-                argv = [part if "~" not in part else part.replace("~", "/home/user")
-                        for part in example]
-                with mock.patch("sys.stdout", new_callable=io.StringIO):
-                    cli.parser().parse_args(["--db", "/tmp/netwatch-man-test.db"] + argv)
+        examples = []
+        for line in text.splitlines():
+            stripped = line.strip()
+            if re.match(r"netwatch (add|list|check|status|history|preview|apply|resolve"
+                        r"|demo|overview|scan|report|targets)\b", stripped):
+                examples.append(stripped)
+            elif stripped.startswith(("Example:", "Examples:")):
+                for piece in stripped.split(":", 1)[1].split(";"):
+                    piece = re.sub(r"\s*\((?:[^()]*)\)\.?\s*$", "", piece.strip())
+                    piece = piece.rstrip(".").strip()
+                    if piece.startswith("netwatch "):
+                        examples.append(piece)
+        examples = list(dict.fromkeys(examples))
+        def as_argv(line):
+            argv = shlex.split(line.replace("\\fI", "").replace("\\fR", "")
+                               .replace("PLAN_ID", "1").replace("~", "/home/user"))
+            # Every extracted line opens with the program name.
+            assert argv[0] == "netwatch", line
+            return argv[1:]
+        # Every command that carries an example on the page stays covered: if the
+        # page drops one, or the extraction misses it, this names the gap.
+        covered = {as_argv(e)[0] for e in examples}
+        self.assertEqual(sorted(covered),
+                         ["add", "apply", "check", "demo", "history", "list",
+                          "preview", "report", "resolve", "scan", "status", "targets"])
+        for example in examples:
+            with self.subTest(example=example):
+                argv = as_argv(example)
+                cli.parser().parse_args(["--db", "/tmp/netwatch-man-test.db"] + argv)
 
 
 if __name__ == "__main__":
