@@ -338,8 +338,11 @@ def coach(exc, t, argv=None):
     if "exit 255" in message and (t.get("host") or "local") != "local":
         return ssh_coaching(t, message)
     # An approved update step failing under `sudo -n` is the account's access, not
-    # the package manager: sudo asks for a password it cannot read and fails.
-    if argv and sudo_step(argv) and t.get("kind") in ("ubuntu", "arch", "cachyos"):
+    # the package manager, only when sudo itself refused: sudo exits 1 when it
+    # needs a password it cannot read, while a wrapped apt-get exits 100 for lock
+    # contention or a failed fetch. Without a status the raw error stands.
+    if argv and sudo_step(argv) and getattr(exc, "exit_status", None) == 1 \
+            and t.get("kind") in ("ubuntu", "arch", "cachyos"):
         return SUDO_COACHING
     return None
 

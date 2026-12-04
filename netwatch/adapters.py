@@ -103,7 +103,12 @@ def run(t, argv, *, ok=(0,), timeout=120):
         raise Error("Command output exceeds 20 MiB")
     if process.returncode not in ok:
         # Avoid storing tool output that can include credentials or private URLs.
-        raise Error(f"Command failed: {step_label(argv)} (exit {process.returncode})")
+        error = Error(f"Command failed: {step_label(argv)} (exit {process.returncode})")
+        # The status alone separates sudo's own password refusal (exit 1) from a
+        # failing wrapped command (apt-get exits 100); the message keeps it for
+        # readers, the attribute lets the coach classify without re-parsing text.
+        error.exit_status = process.returncode
+        raise error
     return out.decode("utf-8")
 
 
