@@ -58,6 +58,34 @@ class LoopByDefaultTests(unittest.TestCase):
         self.assertIn("No environments are registered yet", text)
         self.assertIn("netwatch scan", text)
 
+    def test_an_empty_history_page_on_a_populated_store_is_not_first_run(self):
+        store = Store(self.path)
+        t = adapters.target("host", "ubuntu")
+        store.add_target(t["kind"], t)
+        store.close()
+        code, text = run(["--db", str(self.path), "history", "--since", "999999"])
+        self.assertEqual(code, 0)
+        self.assertNotIn("No environments are registered yet", text)
+        self.assertNotIn("netwatch scan", text)
+
+    def test_a_name_with_no_events_on_a_populated_store_is_not_first_run(self):
+        store = Store(self.path)
+        t = adapters.target("host", "ubuntu")
+        store.add_target(t["kind"], t)
+        store.close()
+        code, text = run(["--db", str(self.path), "history", "--name", "typo"])
+        self.assertEqual(code, 0)
+        self.assertNotIn("No environments are registered yet", text)
+
+    def test_empty_status_on_a_populated_store_is_not_first_run(self):
+        store = Store(self.path)
+        t = adapters.target("host", "ubuntu")
+        store.add_target(t["kind"], t)
+        store.close()
+        code, text = run(["--db", str(self.path), "status"])
+        self.assertEqual(code, 0)
+        self.assertNotIn("No environments are registered yet", text)
+
     def test_json_status_stdout_is_exactly_the_empty_list(self):
         Store(self.path).close()
         code, text = run(["--db", str(self.path), "--json", "status"])

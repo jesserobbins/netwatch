@@ -755,11 +755,15 @@ def main(argv=None, *, runner=adapters.run, request=sources.fetch):
             result = dispatch(args, store, runner, request)
         display(result, args.json, show_all=getattr(args, "all", False))
         if not args.json:
-            # An empty answer from a read-only query is a first-run moment: the
-            # result rendering stays exact, and the pointer rides after it.
+            # An empty answer from a read-only query is a first-run moment only
+            # when the store truly holds no targets. An empty page of an empty
+            # query on a populated store (a caught-up cursor, a name with no
+            # events) is not first run: the result rendering stays exact and
+            # nothing else prints. The same targets() check gates the bare
+            # command's onboarding, so the two agree.
             empty = (isinstance(result, list) and not result) or \
                     (isinstance(result, dict) and result.get("events") == [])
-            if empty:
+            if empty and not store.targets():
                 print(EMPTY_STATE_HELP.strip("\n"))
         if loop and not args.json:
             names = [row["target"]["name"] for row in result
