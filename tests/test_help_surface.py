@@ -80,7 +80,8 @@ class TopLevelHelpTests(unittest.TestCase):
         code, text = run(["--help"])
         self.assertEqual(code, 0)
         self.assertIn("The loop", text)
-        for step in ("netwatch scan ~/GitHub --list", "netwatch scan ~/GitHub --register 1 3",
+        for step in ("netwatch scan ~/GitHub --list", "netwatch scan ~/GitHub",
+                     "netwatch scan ~/GitHub --register 1 3",
                      "netwatch check", "netwatch preview NAME", "netwatch apply PLAN_ID --yes"):
             self.assertIn(step, text)
 
@@ -114,6 +115,18 @@ class CommandExampleTests(unittest.TestCase):
             code, text = run([command, "--help"])
             self.assertEqual(code, 0)
             self.assertIn(example, text, "%s --help lacks its worked example" % command)
+
+
+class LoopSequenceTests(unittest.TestCase):
+    """The loop must work when copied: --list stores no run, so registration
+    needs a real scan between listing and registering."""
+
+    def test_the_help_loop_sequence_is_the_three_scan_steps(self):
+        for text in (run(["--help"])[1], run(["overview"])[1]):
+            self.assertIn("netwatch scan ~/GitHub --list            classify what a root contains; touches nothing", text)
+            self.assertIn("netwatch scan ~/GitHub                     store the run; writes tickets into repos you own", text)
+            self.assertIn("netwatch scan ~/GitHub --register 1 3      register chosen rows as targets", text)
+            self.assertNotIn("--register 1 3    register", text)
 
 
 if __name__ == "__main__":

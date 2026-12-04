@@ -24,10 +24,11 @@ PITCH = "Track environments, security advisories and human-approved updates."
 LOOP_HELP = """\
 The loop
   1  netwatch scan ~/GitHub --list            classify what a root contains; touches nothing
-  2  netwatch scan ~/GitHub --register 1 3    register chosen rows as targets
-  3  netwatch check                           collect inventory, advisories and updates
-  4  netwatch preview NAME                    save an update plan, with its constraints
-  5  netwatch apply PLAN_ID --yes             run exactly what the preview showed
+  2  netwatch scan ~/GitHub                     store the run; writes tickets into repos you own
+  3  netwatch scan ~/GitHub --register 1 3      register chosen rows as targets
+  4  netwatch check                             collect inventory, advisories and updates
+  5  netwatch preview NAME                      save an update plan, with its constraints
+  6  netwatch apply PLAN_ID --yes               run exactly what the preview showed
 
 Try it
   netwatch demo                              simulated run; no network, no changes
@@ -53,10 +54,11 @@ Usage
 
 The loop
   1  netwatch scan ~/GitHub --list            classify what a root contains; touches nothing
-  2  netwatch scan ~/GitHub --register 1 3    register chosen rows as targets
-  3  netwatch check                           collect inventory, advisories and updates
-  4  netwatch preview NAME                    save an update plan, with its constraints
-  5  netwatch apply PLAN_ID --yes             run exactly what the preview showed
+  2  netwatch scan ~/GitHub                     store the run; writes tickets into repos you own
+  3  netwatch scan ~/GitHub --register 1 3      register chosen rows as targets
+  4  netwatch check                             collect inventory, advisories and updates
+  5  netwatch preview NAME                      save an update plan, with its constraints
+  6  netwatch apply PLAN_ID --yes               run exactly what the preview showed
 
 Find and register
   scan <root> [--list] [--register N...]     classify environments and checkouts; write tickets
