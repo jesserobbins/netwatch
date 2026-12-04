@@ -70,5 +70,33 @@ class HelpSurfaceTests(unittest.TestCase):
         self.assertRegex(text, r"\|\s*`check NAME --in-use`\s*\|")
 
 
+class TopLevelHelpTests(unittest.TestCase):
+    def test_top_level_help_carries_the_pitch(self):
+        code, text = run(["--help"])
+        self.assertEqual(code, 0)
+        self.assertIn("Track environments, security advisories and human-approved updates.", text)
+
+    def test_top_level_help_shows_the_loop(self):
+        code, text = run(["--help"])
+        self.assertEqual(code, 0)
+        self.assertIn("The loop", text)
+        for step in ("netwatch scan ~/GitHub --list", "netwatch scan ~/GitHub --register 1 3",
+                     "netwatch check", "netwatch preview NAME", "netwatch apply PLAN_ID --yes"):
+            self.assertIn(step, text)
+
+    def test_top_level_help_points_at_demo_and_overview(self):
+        code, text = run(["--help"])
+        self.assertEqual(code, 0)
+        self.assertIn("netwatch demo", text)
+        self.assertIn("netwatch overview", text)
+
+    def test_top_level_help_lists_every_command(self):
+        code, text = run(["--help"])
+        self.assertEqual(code, 0)
+        for command in ("add", "list", "check", "status", "history", "preview", "apply",
+                        "resolve", "demo", "overview", "scan", "report", "targets"):
+            self.assertIn(command, text)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -6,6 +6,20 @@ netwatch \- track vulnerabilities and available updates for machines, projects a
 [\fIGLOBAL OPTIONS\fR] \fICOMMAND\fR [\fIARGUMENTS\fR]
 .br
 .B netwatch
+\-\-help
+prints the five-step loop and where to start:
+netwatch scan ~/GitHub \-\-list
+to classify what a root contains,
+netwatch scan ~/GitHub \-\-register "1 3"
+to register chosen rows as targets,
+netwatch check
+to collect inventory, advisories and updates,
+netwatch preview \fINAME\fR
+to save an update plan, and
+netwatch apply \fIPLAN_ID\fR \-\-yes
+to run exactly what the preview showed.
+.br
+.B netwatch
 with no command prints one line saying what it is about to do, then checks every registered
 environment and prints the result. It never
 previews and never applies. When nothing is registered it prints how to start, and offers

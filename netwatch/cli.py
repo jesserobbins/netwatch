@@ -19,6 +19,21 @@ from .core import Error, text
 from .store import Store
 
 
+PITCH = "Track environments, security advisories and human-approved updates."
+
+LOOP_HELP = """\
+The loop
+  1  netwatch scan ~/GitHub --list            classify what a root contains; touches nothing
+  2  netwatch scan ~/GitHub --register 1 3    register chosen rows as targets
+  3  netwatch check                           collect inventory, advisories and updates
+  4  netwatch preview NAME                    save an update plan, with its constraints
+  5  netwatch apply PLAN_ID --yes             run exactly what the preview showed
+
+Try it
+  netwatch demo                              simulated run; no network, no changes
+  netwatch overview                          the loop, commands and kinds on one page
+"""
+
 OVERVIEW = """\
 netwatch — track vulnerabilities and available updates for machines, projects and tool venvs
 
@@ -91,7 +106,11 @@ def print_overview():
 
 
 def parser():
-    p = argparse.ArgumentParser(prog="netwatch", description="Track environments, security advisories and human-approved updates.")
+    # RawDescriptionHelpFormatter keeps the loop as written: the help page is a
+    # compact overview a first-time user can act on without opening the manual.
+    p = argparse.ArgumentParser(prog="netwatch", description=PITCH,
+                                epilog=LOOP_HELP,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--db", default=os.path.expanduser("~/.local/state/netwatch/state.db"))
     p.add_argument("--json", action="store_true", help="machine-readable JSON (all strings escaped)")
     p.add_argument("--version", action="version", version="netwatch 0.2.0")
