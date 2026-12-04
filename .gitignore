@@ -48,3 +48,6 @@ htmlcov/
 # Editors and OS metadata
 .DS_Store
 *.swp
+
+# local editor settings
+.vscode/
