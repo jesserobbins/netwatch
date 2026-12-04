@@ -1,6 +1,7 @@
 """Check, report and apply. Human approval covers an environment-wide update."""
 import json
 import os
+import shlex
 import time
 
 from . import adapters, inuse, lifecycle, sources
@@ -216,7 +217,7 @@ def apply(store, id_, *, yes=False, runner=adapters.run, request=sources.fetch):
                 runner(t, argv, timeout=1800)
             except Error as exc:
                 raise coached_error(f"Update step failed: {adapters.step_label(argv)}; {exc}",
-                                    exc, t) from exc
+                                    exc, t, argv=argv) from exc
             store.event(t["name"], "command_completed", {"plan": id_, "argv": argv})
         last_argv = None  # later failures belong to verification, not an approved step
         report = check(store, t, runner=runner, request=request)
@@ -283,7 +284,31 @@ def ssh_coaching(t, message):
             "Check the alias and Remote Login. See docs/USAGE.md." % t["name"])
 
 
-def coach(exc, t):
+def sudo_step(argv):
+    """Does this approved argv run under passwordless sudo?
+
+    Classification happens on the argv, not on the error text: `adapters.run`
+    reports failures through `step_label`, which strips the sudo wrapper, so a
+    refused `sudo -n apt-get update` reads as `Command failed: apt-get update
+    (exit 1)`. The argv arrives here exactly as the plan approved it; an SSH
+    transport wrapper is unwrapped defensively in case a caller ever passes one.
+    """
+    args = list(argv)
+    if args and args[0] == "ssh":
+        try:
+            args = shlex.split(args[-1])
+        except ValueError:
+            return False
+        if args[:2] == ["cd", "--"] and "&&" in args:
+            args = args[args.index("&&") + 1:]
+    if args and args[0] == "env":
+        args = args[1:]
+        while args and ("=" in args[0] or (args[0] == "-u" and len(args) > 1)):
+            args = args[2:] if args[0] == "-u" else args[1:]
+    return args[:2] == ["sudo", "-n"]
+
+
+def coach(exc, t, argv=None):
     """The fix an update-path failure names, or None when the raw error stands.
 
     Classification happens on the existing Error surface: no new exception type,
@@ -294,13 +319,13 @@ def coach(exc, t):
         return ssh_coaching(t, message)
     # An approved update step failing under `sudo -n` is the account's access, not
     # the package manager: sudo asks for a password it cannot read and fails.
-    if "sudo -n" in message and t.get("kind") in ("ubuntu", "arch", "cachyos"):
+    if argv and sudo_step(argv) and t.get("kind") in ("ubuntu", "arch", "cachyos"):
         return SUDO_COACHING
     return None
 
 
-def coached_error(message, exc, t):
+def coached_error(message, exc, t, argv=None):
     """An Error that carries the coaching beside its unchanged message."""
     error = Error(message)
-    error.coached = coach(exc, t)
+    error.coached = coach(exc, t, argv=argv)
     return error

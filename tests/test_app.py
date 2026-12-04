@@ -175,7 +175,9 @@ class WorkflowTests(unittest.TestCase):
         plan = workflow.preview(self.store, self.t, self.runner)
         def denied(t, argv, **kw):
             if argv[:2] == ["sudo", "-n"]:
-                raise Error("Command failed: sudo -n apt-get update (exit 1)")
+                # The exact text the real adapters.run produces: step_label strips
+                # the sudo wrapper, so the message never carries `sudo -n`.
+                raise Error("Command failed: apt-get update (exit 1)")
             return self.runner(t, argv, **kw)
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -196,6 +198,38 @@ class WorkflowTests(unittest.TestCase):
         body = json.loads(out2.getvalue())
         self.assertIn("Update step failed", body["error"])
         self.assertNotIn("passwordless", out2.getvalue())
+
+    def test_a_real_runner_sudo_refusal_coaches_the_fix(self):
+        """Driving workflow.apply through the real adapters.run: a subprocess that
+        exits 1 on the sudo step still names the sudo fix on stderr."""
+        self.check()
+        plan = workflow.preview(self.store, self.t, self.runner)
+        replies = {
+            ("cat", "/etc/os-release"): 'ID=ubuntu\nVERSION_CODENAME=noble\n',
+            ("dpkg", "--print-architecture"): "amd64\n",
+            ("dpkg-query", "-W", "-f=${binary:Package}\t${Version}\t${source:Package}"
+                                  "\t${source:Version}\t${Architecture}\t${db:Status-Status}\\n"):
+                "example\t1.0-1\texample\t1.0-1\tamd64\tinstalled\n",
+        }
+        class Refused:
+            def __init__(self, argv):
+                self.returncode, self._out = ((1, b"") if argv[:2] == ["sudo", "-n"]
+                                              else (0, replies[tuple(argv)].encode()))
+            def communicate(self, timeout=None):
+                return self._out, b""
+        def popen(argv, **kwargs):
+            return Refused(argv)
+        out, err = io.StringIO(), io.StringIO()
+        with patch("netwatch.adapters.subprocess.Popen", popen), \
+             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(["--db", str(self.path), "apply", str(plan["id"]), "--yes"],
+                        runner=adapters.run, request=self.request)
+        self.assertEqual(code, 1)
+        self.assertIn("OS updates need passwordless sudo (sudo -n). Give this account "
+                      "sudo -n access, or run the update yourself. See docs/USAGE.md#updates.",
+                      err.getvalue())
+        plan_row = self.store.db.execute("SELECT status FROM plans WHERE id=?", (plan["id"],)).fetchone()
+        self.assertEqual(plan_row[0], "needs_attention")
 
     def test_an_ssh_transport_failure_coaches_the_alias_check(self):
         """Exit 255 over SSH: one stderr line naming both causes, no remote output echoed."""
