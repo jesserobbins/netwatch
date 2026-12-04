@@ -342,7 +342,8 @@ def brew_scan(t, packages, runner, *, offline=False):
         coverage["scanner"] = False
         coverage["retained_versions"] = sorted([p.get("tap") or p["name"], p["version"]]
                                                for p in packages if p["ecosystem"] == "Homebrew")
-        return [], ["Coverage: this Homebrew has no vulnerability scanner; no formula was assessed"], coverage
+        return [], ["Coverage: this Homebrew has no vulnerability scanner; no formula was assessed. "
+                    "Set up and verify Homebrew's scanner: see docs/MACOS.md."], coverage
     coverage["scanner"] = True
     raw = runner(t, adapters.brew_env("brew", "vulns", "--json"), ok=(0, 1), timeout=300)
     try:

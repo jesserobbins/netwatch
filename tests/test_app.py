@@ -169,6 +169,58 @@ class WorkflowTests(unittest.TestCase):
         with self.assertRaisesRegex(Error, "Incompatible"):
             Store(self.path)
 
+    def test_a_refused_sudo_update_coaches_the_fix(self):
+        """`sudo -n` denied: the stderr line names the two ways out; JSON shape holds."""
+        self.check()
+        plan = workflow.preview(self.store, self.t, self.runner)
+        def denied(t, argv, **kw):
+            if argv[:2] == ["sudo", "-n"]:
+                raise Error("Command failed: sudo -n apt-get update (exit 1)")
+            return self.runner(t, argv, **kw)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(["--db", str(self.path), "apply", str(plan["id"]), "--yes"],
+                        runner=denied, request=self.request)
+        self.assertEqual(code, 1)
+        self.assertIn("OS updates need passwordless sudo (sudo -n). Give this account "
+                      "sudo -n access, or run the update yourself. See docs/USAGE.md#updates.",
+                      err.getvalue())
+        # The --json body keeps today's shape: one error object, no coaching in it.
+        workflow.resolve(self.store, plan["id"], "inspected; nothing changed")
+        plan2 = workflow.preview(self.store, self.t, self.runner)
+        out2, err2 = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out2), contextlib.redirect_stderr(err2):
+            code = main(["--db", str(self.path), "--json", "apply", str(plan2["id"]), "--yes"],
+                        runner=denied, request=self.request)
+        self.assertEqual(code, 1)
+        body = json.loads(out2.getvalue())
+        self.assertIn("Update step failed", body["error"])
+        self.assertNotIn("passwordless", out2.getvalue())
+
+    def test_an_ssh_transport_failure_coaches_the_alias_check(self):
+        """Exit 255 over SSH: one stderr line naming both causes, no remote output echoed."""
+        remote = adapters.target("server", "ubuntu", host="prod-box")
+        self.store.add_target(remote["kind"], remote)
+        def unreachable(t, argv, **kw):
+            raise Error("Command failed: ssh -o BatchMode=yes prod-box 'apt-get update' (exit 255)")
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(["--db", str(self.path), "check", "server"],
+                        runner=unreachable, request=lambda url, body=None: copy.deepcopy(NOTICE))
+        self.assertEqual(code, 1)
+        self.assertIn("Could not reach server over SSH (unreachable or auth denied). "
+                      "Check the alias and Remote Login. See docs/USAGE.md.",
+                      err.getvalue())
+        self.assertNotIn("BatchMode", err.getvalue())
+        # --json keeps stdout machine-clean: the row carries the raw error, no coaching.
+        out2, err2 = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out2), contextlib.redirect_stderr(err2):
+            code = main(["--db", str(self.path), "--json", "check", "server"],
+                        runner=unreachable, request=lambda url, body=None: copy.deepcopy(NOTICE))
+        self.assertEqual(code, 1)
+        rows = json.loads(out2.getvalue())
+        self.assertIn("exit 255", rows[0]["error"])
+        self.assertNotIn("Could not reach", out2.getvalue())
 
 class AdapterTests(unittest.TestCase):
     def runner(self, outputs):
@@ -942,7 +994,8 @@ class BrewScanTests(unittest.TestCase):
         self.assertFalse(coverage["scanner"])
         self.assertEqual(coverage["scanned"], [])
         self.assertEqual(coverage["retained"], ["x"])
-        self.assertTrue(any("no vulnerability scanner" in w for w in warnings))
+        self.assertIn("Coverage: this Homebrew has no vulnerability scanner; no formula was assessed. "
+                      "Set up and verify Homebrew's scanner: see docs/MACOS.md.", warnings)
 
     def test_offline_defers_the_scan_without_touching_the_runner(self):
         findings, warnings, coverage = sources.brew_scan(TARGET, self.packages(("x", "1")),

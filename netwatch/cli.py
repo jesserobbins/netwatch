@@ -333,6 +333,11 @@ def dispatch(args, store, runner, request):
                 except Error as exc:
                     note("  %s: failed after %.1fs" % (t["name"], time.monotonic() - started))
                     results.append({**status(store, t), "error": str(exc)})
+                    coached = getattr(exc, "coached", None)
+                    if coached and not args.json:
+                        # A named fix belongs on stderr even when --quiet hushed the
+                        # progress lines; --json stays clean.
+                        sys.stderr.write(coached + "\n")
                     continue
                 row = status(store, t)
                 report = row.get("report") or {}

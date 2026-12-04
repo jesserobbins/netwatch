@@ -130,7 +130,7 @@ Warnings from a check look like this. The values are synthetic:
 
 ```text
 Coverage: Homebrew's scan needs the target and was skipped in offline mode; prior findings retained
-Coverage: this Homebrew has no vulnerability scanner; no formula was assessed
+Coverage: this Homebrew has no vulnerability scanner; no formula was assessed. Set up and verify Homebrew's scanner: see docs/MACOS.md.
 Coverage: 2 formulae were scanned against the current formula version, not the installed one
 ```
 

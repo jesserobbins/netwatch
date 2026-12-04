@@ -66,7 +66,8 @@ def check(store, t, *, offline=False, refresh=False, refreshed=None, context=Fal
     except (Error, ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError) as exc:
         reason = str(exc) if isinstance(exc, Error) else "Invalid inventory output"
         store.event(t["name"], "collection_failed", {"error": reason})
-        raise Error(f"Inventory collection failed: {reason}; previous report retained (see history)") from exc
+        raise coached_error(f"Inventory collection failed: {reason}; previous report retained (see history)",
+                            exc, t) from exc
     findings, warnings, complete, evidence = sources.assess(t, packages, store, offline=offline, refresh=refresh, refreshed=refreshed, request=request, runner=runner)
     coverage = next((e["coverage"] for e in evidence if "coverage" in e), None)
     if coverage is not None and coverage.get("scanner") is True and not coverage.get("deferred"):
@@ -214,7 +215,8 @@ def apply(store, id_, *, yes=False, runner=adapters.run, request=sources.fetch):
             try:
                 runner(t, argv, timeout=1800)
             except Error as exc:
-                raise Error(f"Update step failed: {adapters.step_label(argv)}; {exc}") from exc
+                raise coached_error(f"Update step failed: {adapters.step_label(argv)}; {exc}",
+                                    exc, t) from exc
             store.event(t["name"], "command_completed", {"plan": id_, "argv": argv})
         last_argv = None  # later failures belong to verification, not an approved step
         report = check(store, t, runner=runner, request=request)
@@ -269,3 +271,36 @@ def resolve(store, id_, note):
         store.event(row["target"], "operator_resolved", {"plan": id_, "note": note,
                     "warning": "Operator attests no process still runs and recovery is complete; not a verified remediation"})
     return {"plan": id_, "status": "resolved"}
+
+
+SUDO_COACHING = ("OS updates need passwordless sudo (sudo -n). Give this account "
+                 "sudo -n access, or run the update yourself. See docs/USAGE.md#updates.")
+
+
+def ssh_coaching(t, message):
+    """One sentence for both exit-255 causes, naming the alias and never the remote text."""
+    return ("Could not reach %s over SSH (unreachable or auth denied). "
+            "Check the alias and Remote Login. See docs/USAGE.md." % t["name"])
+
+
+def coach(exc, t):
+    """The fix an update-path failure names, or None when the raw error stands.
+
+    Classification happens on the existing Error surface: no new exception type,
+    because every caller already routes Error the same way.
+    """
+    message = str(exc)
+    if "exit 255" in message and (t.get("host") or "local") != "local":
+        return ssh_coaching(t, message)
+    # An approved update step failing under `sudo -n` is the account's access, not
+    # the package manager: sudo asks for a password it cannot read and fails.
+    if "sudo -n" in message and t.get("kind") in ("ubuntu", "arch", "cachyos"):
+        return SUDO_COACHING
+    return None
+
+
+def coached_error(message, exc, t):
+    """An Error that carries the coaching beside its unchanged message."""
+    error = Error(message)
+    error.coached = coach(exc, t)
+    return error
