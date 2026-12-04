@@ -7,9 +7,11 @@ netwatch \- track vulnerabilities and available updates for machines, projects a
 .br
 .B netwatch
 \-\-help
-prints the five-step loop and where to start:
+prints the six-step loop and where to start:
 netwatch scan ~/GitHub \-\-list
 to classify what a root contains,
+netwatch scan ~/GitHub
+to store the run; writes tickets into repos you own,
 netwatch scan ~/GitHub \-\-register 1 3
 to register chosen rows as targets,
 netwatch check

@@ -639,6 +639,7 @@ EMPTY_STATE_HELP = """
 No environments are registered yet.
 
   netwatch scan ~/code --list        what a root contains; touches nothing
+  netwatch scan ~/code               store the run; writes tickets into repos you own
   netwatch scan ~/code --register 1   register chosen rows as targets
   netwatch add laptop brew            register one environment by hand
 
@@ -658,7 +659,8 @@ def onboarding(db, *, ask=None):
         return 0
     if answer.strip().lower() in ("y", "yes"):
         Console().print(scan.list_only(Path.home(), db=db))
-        Console().print("\nRegister the rows you want: netwatch scan <root> --register 1 3")
+        Console().print("\nStore the run: netwatch scan <root>, "
+                        "then: netwatch scan <root> --register 1 3")
     return 0
 
 

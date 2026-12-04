@@ -3,6 +3,7 @@ import io
 import re
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from netwatch import cli
 
@@ -127,6 +128,31 @@ class LoopSequenceTests(unittest.TestCase):
             self.assertIn("netwatch scan ~/GitHub                     store the run; writes tickets into repos you own", text)
             self.assertIn("netwatch scan ~/GitHub --register 1 3      register chosen rows as targets", text)
             self.assertNotIn("--register 1 3    register", text)
+
+    def test_every_loop_surface_teaches_the_storing_scan(self):
+        """Man page, empty-state help and the onboarding follow-up all put a
+        real scan between --list and --register, or the copied sequence fails."""
+        man = (ROOT / "docs/netwatch.1").read_text().replace("\\-", "-")
+        man_steps = [line for line in man.splitlines()
+                     if line.startswith("netwatch scan ~/GitHub")]
+        self.assertEqual(man_steps, ["netwatch scan ~/GitHub --list",
+                                     "netwatch scan ~/GitHub",
+                                     "netwatch scan ~/GitHub --register 1 3"])
+        self.assertIn("six-step loop", man)
+        empty = [" ".join(line.split()) for line in cli.EMPTY_STATE_HELP.splitlines()
+                 if line.strip().startswith("netwatch scan")]
+        self.assertEqual(empty, ["netwatch scan ~/code --list what a root contains; touches nothing",
+                                 "netwatch scan ~/code store the run; writes tickets into repos you own",
+                                 "netwatch scan ~/code --register 1 register chosen rows as targets"])
+        out = io.StringIO()
+        with mock.patch.object(cli.scan, "list_only", return_value="0 repos, 0 user-lane, 0 unclassified"), \
+             mock.patch("builtins.input", return_value="y"), \
+             contextlib.redirect_stdout(out):
+            code = cli.onboarding("/tmp/netwatch-loop-surface-test.db", ask=True)
+        self.assertEqual(code, 0)
+        text = out.getvalue()
+        self.assertLess(text.index("Store the run: netwatch scan <root>"),
+                        text.index("netwatch scan <root> --register 1 3"))
 
 
 class ManPageExampleTests(unittest.TestCase):
