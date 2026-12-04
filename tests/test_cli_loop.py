@@ -44,6 +44,33 @@ class LoopByDefaultTests(unittest.TestCase):
         code, text = run(["--db", str(self.path)])
         self.assertNotIn("[y/N]", text)
 
+    def test_empty_status_ends_with_the_onboarding_pointer(self):
+        Store(self.path).close()
+        code, text = run(["--db", str(self.path), "status"])
+        self.assertEqual(code, 0)
+        self.assertIn("No environments are registered yet", text)
+        self.assertIn("netwatch scan", text)
+
+    def test_empty_history_also_gets_the_onboarding_pointer(self):
+        Store(self.path).close()
+        code, text = run(["--db", str(self.path), "history"])
+        self.assertEqual(code, 0)
+        self.assertIn("No environments are registered yet", text)
+        self.assertIn("netwatch scan", text)
+
+    def test_json_status_stdout_is_exactly_the_empty_list(self):
+        Store(self.path).close()
+        code, text = run(["--db", str(self.path), "--json", "status"])
+        self.assertEqual(code, 0)
+        self.assertEqual(text.strip(), "[]")
+        self.assertEqual(json.loads(text), [])
+
+    def test_json_history_stdout_is_exactly_the_empty_object(self):
+        Store(self.path).close()
+        code, text = run(["--db", str(self.path), "--json", "history"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(text)["events"], [])
+
     def test_it_runs_the_loop_against_a_registered_target(self):
         store = Store(self.path)
         t = adapters.target("host", "ubuntu")

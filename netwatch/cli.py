@@ -594,7 +594,7 @@ def display(result, json_output=False, show_all=False):
         emit(f"Full records: netwatch --json status {safe(t['name'])}\n", "dim")
 
 
-ONBOARDING = """
+EMPTY_STATE_HELP = """
 No environments are registered yet.
 
   netwatch scan ~/code --list        what a root contains; touches nothing
@@ -607,7 +607,7 @@ Then run netwatch again to check them.
 
 def onboarding(db, *, ask=None):
     """Say how to get started, and offer a read-only look when a person is watching."""
-    Console().print(ONBOARDING.strip("\n"))
+    Console().print(EMPTY_STATE_HELP.strip("\n"))
     ask = ask if ask is not None else (sys.stdin.isatty() and sys.stdout.isatty())
     if not ask:
         return 0
@@ -720,6 +720,13 @@ def main(argv=None, *, runner=adapters.run, request=sources.fetch):
             store = Store(args.db)
             result = dispatch(args, store, runner, request)
         display(result, args.json, show_all=getattr(args, "all", False))
+        if not args.json:
+            # An empty answer from a read-only query is a first-run moment: the
+            # result rendering stays exact, and the pointer rides after it.
+            empty = (isinstance(result, list) and not result) or \
+                    (isinstance(result, dict) and result.get("events") == [])
+            if empty:
+                print(EMPTY_STATE_HELP.strip("\n"))
         if loop and not args.json:
             names = [row["target"]["name"] for row in result
                      if isinstance(row, dict) and isinstance(row.get("target"), dict)]
