@@ -158,9 +158,15 @@ def check(store, t, *, offline=False, refresh=False, refreshed=None, context=Fal
 
 
 def preview(store, t, runner=adapters.run):
-    packages = adapters.inventory(t, runner)
-    available = adapters.updates(t, runner, identities={p["tap"]: p["name"] for p in packages
-                                                        if p["ecosystem"] == "Homebrew" and p.get("tap")})
+    try:
+        packages = adapters.inventory(t, runner)
+    except Error as exc:
+        raise coach_in_place(exc, t) from exc
+    try:
+        available = adapters.updates(t, runner, identities={p["tap"]: p["name"] for p in packages
+                                                            if p["ecosystem"] == "Homebrew" and p.get("tap")})
+    except Error as exc:
+        raise coach_in_place(exc, t) from exc
     body = {"target": t, "inventory_digest": digest(packages), "commands": adapters.commands(t),
             "observed_updates": available,
             "scope": "Update the ENTIRE selected environment using configured repositories and project constraints. "
@@ -190,7 +196,12 @@ def apply(store, id_, *, yes=False, runner=adapters.run, request=sources.fetch):
     t = store.target(row["target"])
     if body["target"] != t or body["commands"] != adapters.commands(t):
         raise Error("Target or adapter changed; create a new preview")
-    before = adapters.inventory(t, runner)
+    try:
+        before = adapters.inventory(t, runner)
+    except Error as exc:
+        # The plan has not started: nothing ran, so this is a refusal, not an
+        # interruption. The SSH/sudo coaching still names the fix.
+        raise coach_in_place(exc, t) from exc
     if body["inventory_digest"] != digest(before) or int(time.time()) >= body["expires_at"]:
         raise Error("Inventory changed or preview expired; create a new preview")
     if t.get("path") and t.get("kind") in ("uvtool", "pipx"):
@@ -279,9 +290,18 @@ SUDO_COACHING = ("OS updates need passwordless sudo (sudo -n). Give this account
 
 
 def ssh_coaching(t, message):
-    """One sentence for both exit-255 causes, naming the alias and never the remote text."""
+    """One sentence for both exit-255 causes, naming the configured destination and
+    never the remote text."""
+    # The target record carries the alias/user@host the operator configured; a
+    # target without one falls back to its label.
+    destination = t.get("host") or t["name"]
+    if t.get("kind") == "brew":
+        # Remote Login is the macOS name for the SSH server setting.
+        advice = "On the Mac enable Remote Login (System Settings, General, Sharing)"
+    else:
+        advice = "check the SSH alias and that the host allows SSH"
     return ("Could not reach %s over SSH (unreachable or auth denied). "
-            "Check the alias and Remote Login. See docs/USAGE.md." % t["name"])
+            "%s. See docs/USAGE.md." % (destination, advice))
 
 
 def sudo_step(argv):
@@ -336,3 +356,14 @@ def apply_coached_error(message, exc, t, argv):
     error = coached_error(message, exc, t, argv=argv)
     error.apply_recovery = True
     return error
+
+
+def coach_in_place(exc, t):
+    """Attach the coaching to the original error and hand it back unchanged.
+
+    The preflight reads happen before anything runs, so the refusal is the same
+    error it has always been: its text (and therefore the --json body) stays
+    byte-identical, and the coaching rides beside it for the human path.
+    """
+    exc.coached = coach(exc, t)
+    return exc

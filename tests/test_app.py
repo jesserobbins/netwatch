@@ -242,9 +242,12 @@ class WorkflowTests(unittest.TestCase):
             code = main(["--db", str(self.path), "check", "server"],
                         runner=unreachable, request=lambda url, body=None: copy.deepcopy(NOTICE))
         self.assertEqual(code, 1)
-        self.assertIn("Could not reach server over SSH (unreachable or auth denied). "
-                      "Check the alias and Remote Login. See docs/USAGE.md.",
+        # The message names the configured host, not the target label, and the
+        # advice fits the platform (Remote Login is the macOS setting).
+        self.assertIn("Could not reach prod-box over SSH (unreachable or auth denied). "
+                      "check the SSH alias and that the host allows SSH. See docs/USAGE.md.",
                       err.getvalue())
+        self.assertNotIn("Remote Login", err.getvalue())
         self.assertNotIn("BatchMode", err.getvalue())
         # --json keeps stdout machine-clean: the row carries the raw error, no coaching.
         out2, err2 = io.StringIO(), io.StringIO()
@@ -255,6 +258,49 @@ class WorkflowTests(unittest.TestCase):
         rows = json.loads(out2.getvalue())
         self.assertIn("exit 255", rows[0]["error"])
         self.assertNotIn("Could not reach", out2.getvalue())
+
+    def test_a_brew_ssh_failure_names_remote_login(self):
+        """A macOS target's SSH coaching names the macOS setting."""
+        remote = adapters.target("laptop", "brew", host="mac")
+        self.store.add_target(remote["kind"], remote)
+        def unreachable(t, argv, **kw):
+            raise Error("Command failed: ssh -o BatchMode=yes mac uname -s (exit 255)")
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(["--db", str(self.path), "check", "laptop"],
+                        runner=unreachable, request=lambda url, body=None: {})
+        self.assertEqual(code, 1)
+        self.assertIn("Could not reach mac over SSH", err.getvalue())
+        self.assertIn("On the Mac enable Remote Login (System Settings, General, Sharing)",
+                      err.getvalue())
+
+    def test_an_ssh_preflight_refusal_coaches_preview_and_apply(self):
+        """An unreachable host is diagnosed at preview and at apply's inventory
+        read, before anything runs; the error text (and --json body) is unchanged."""
+        remote = adapters.target("server", "ubuntu", host="prod-box")
+        self.store.add_target(remote["kind"], remote)
+        def unreachable(t, argv, **kw):
+            raise Error("Command failed: ssh -o BatchMode=yes prod-box uname -s (exit 255)")
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(["--db", str(self.path), "preview", "server"], runner=unreachable)
+        self.assertEqual(code, 1)
+        self.assertIn("Could not reach prod-box over SSH", err.getvalue())
+        self.assertIn('{"error": "Command failed: ssh -o BatchMode=yes prod-box uname -s (exit 255)"}',
+                      out.getvalue())  # the body is the unchanged refusal
+        # apply: the plan cannot even be created without preview, so drive the
+        # preflight through a plan made while the host was reachable.
+        def recovering(t, argv, **kw):
+            return self.runner(t, argv, **kw)
+        plan = workflow.preview(self.store, remote, recovering)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(["--db", str(self.path), "apply", str(plan["id"]), "--yes"],
+                        runner=unreachable)
+        self.assertEqual(code, 1)
+        self.assertIn("Could not reach prod-box over SSH", err.getvalue())
+        row = self.store.db.execute("SELECT status FROM plans WHERE id=?", (plan["id"],)).fetchone()
+        self.assertEqual(row[0], "proposed")  # nothing ran; the plan is untouched
 
     def test_an_ssh_drop_mid_apply_keeps_the_error_and_names_recovery(self):
         """The original error prints, then the recovery note, then the coaching."""
@@ -278,7 +324,7 @@ class WorkflowTests(unittest.TestCase):
                       out.getvalue())
         lines = err.getvalue().splitlines()
         self.assertIn("netwatch resolve PLAN_ID --note 'TEXT'", lines[0])
-        self.assertIn("Could not reach server over SSH", lines[1])
+        self.assertIn("Could not reach prod-box over SSH", lines[1])
 
 class AdapterTests(unittest.TestCase):
     def runner(self, outputs):
