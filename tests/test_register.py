@@ -425,7 +425,7 @@ class AddRejectionCoachingTests(unittest.TestCase):
         # and the coaching line follows it on stderr.
         self.assertEqual(out, '{"error": "OS environments do not take a project path"}\n')
         self.assertEqual(err, "OS environments do not take a project path; "
-                              "try: netwatch add laptop brew\n")
+                              "try: netwatch add laptop brew --host local\n")
 
     def test_json_keeps_todays_exact_error_body(self):
         code, out, err = self.run_cli(
@@ -438,6 +438,24 @@ class AddRejectionCoachingTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn('{"error": "Invalid absolute environment/project path"}', out)
         self.assertIn("netwatch add api uv --path /srv/api", err)
+
+    def test_the_venv_hint_names_each_manager_own_path_root(self):
+        for kind, root in (("uvtool", "~/.local/share/uv/tools"),
+                           ("pipx", "~/.local/pipx/venvs")):
+            with self.subTest(kind=kind):
+                code, out, err = self.run_cli(["--db", str(self.state), "add", "tools", kind])
+                self.assertEqual(code, 1)
+                self.assertIn("netwatch add tools %s --path %s/<tool>" % (kind, root), err)
+
+    def test_an_os_kind_correction_keeps_the_operators_name_kind_and_host(self):
+        code, out, err = self.run_cli(
+            ["--db", str(self.state), "add", "myserver", "ubuntu", "--host", "my-host",
+             "--path", "/x"])
+        self.assertEqual(code, 1)
+        # Only --path is dropped: a different target must not be suggested.
+        self.assertIn("netwatch add myserver ubuntu --host my-host", err)
+        self.assertNotIn("laptop", err)
+        self.assertNotIn("brew", err)
 
     def test_json_for_a_missing_path_keeps_todays_exact_error_body(self):
         code, out, err = self.run_cli(["--db", str(self.state), "--json", "add", "api", "uv"])

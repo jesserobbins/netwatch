@@ -232,7 +232,10 @@ def add_coaching(args, exc):
     """The fix a rejected `add` names on the human path; the JSON body stays exact."""
     message = str(exc)
     if message == "OS environments do not take a project path":
-        return "OS environments do not take a project path; try: netwatch add laptop brew"
+        # Only --path is wrong here: the operator's name, kind and host stand, so
+        # the suggestion must not quietly register a different target.
+        return ("OS environments do not take a project path; "
+                "try: netwatch add %s %s --host %s" % (args.name, args.kind, args.host))
     if message == "Invalid absolute environment/project path":
         if args.kind in ("conda", "mamba"):
             return ("%s environments need --path (the environment prefix); "
@@ -241,8 +244,10 @@ def add_coaching(args, exc):
             return ("%s registers a project directory; add --path; "
                     "try: netwatch add api %s --path /srv/api" % (args.kind, args.kind))
         if args.kind in VENV_KINDS:
+            root = ("~/.local/share/uv/tools" if args.kind == "uvtool"
+                    else "~/.local/pipx/venvs")
             return ("%s environments need --path (the tool venv); "
-                    "try: netwatch add tools %s --path ~/.local/pipx/venvs/tools" % (args.kind, args.kind))
+                    "try: netwatch add tools %s --path %s/<tool>" % (args.kind, args.kind, root))
     return None
 
 
