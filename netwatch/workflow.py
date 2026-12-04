@@ -216,8 +216,8 @@ def apply(store, id_, *, yes=False, runner=adapters.run, request=sources.fetch):
             try:
                 runner(t, argv, timeout=1800)
             except Error as exc:
-                raise coached_error(f"Update step failed: {adapters.step_label(argv)}; {exc}",
-                                    exc, t, argv=argv) from exc
+                raise apply_coached_error(f"Update step failed: {adapters.step_label(argv)}; {exc}",
+                                          exc, t, argv=argv) from exc
             store.event(t["name"], "command_completed", {"plan": id_, "argv": argv})
         last_argv = None  # later failures belong to verification, not an approved step
         report = check(store, t, runner=runner, request=request)
@@ -328,4 +328,11 @@ def coached_error(message, exc, t, argv=None):
     """An Error that carries the coaching beside its unchanged message."""
     error = Error(message)
     error.coached = coach(exc, t, argv=argv)
+    return error
+
+
+def apply_coached_error(message, exc, t, argv):
+    """A coached error from an approved step: recovery is next, whatever the cause."""
+    error = coached_error(message, exc, t, argv=argv)
+    error.apply_recovery = True
     return error

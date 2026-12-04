@@ -421,9 +421,11 @@ class AddRejectionCoachingTests(unittest.TestCase):
     def test_an_os_kind_with_a_path_is_coached_on_stderr(self):
         code, out, err = self.run_cli(["--db", str(self.state), "add", "laptop", "brew", "--path", "/x"])
         self.assertEqual(code, 1)
-        self.assertEqual(err.strip(),
-                         "OS environments do not take a project path; try: netwatch add laptop brew")
-        self.assertEqual(out, "")
+        # The original error still prints (stdout, as before coaching existed),
+        # and the coaching line follows it on stderr.
+        self.assertEqual(out, '{"error": "OS environments do not take a project path"}\n')
+        self.assertEqual(err, "OS environments do not take a project path; "
+                              "try: netwatch add laptop brew\n")
 
     def test_json_keeps_todays_exact_error_body(self):
         code, out, err = self.run_cli(
@@ -434,6 +436,7 @@ class AddRejectionCoachingTests(unittest.TestCase):
     def test_a_project_kind_without_a_path_names_what_it_needs(self):
         code, out, err = self.run_cli(["--db", str(self.state), "add", "api", "uv"])
         self.assertEqual(code, 1)
+        self.assertIn('{"error": "Invalid absolute environment/project path"}', out)
         self.assertIn("netwatch add api uv --path /srv/api", err)
 
     def test_json_for_a_missing_path_keeps_todays_exact_error_body(self):

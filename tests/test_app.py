@@ -256,6 +256,30 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("exit 255", rows[0]["error"])
         self.assertNotIn("Could not reach", out2.getvalue())
 
+    def test_an_ssh_drop_mid_apply_keeps_the_error_and_names_recovery(self):
+        """The original error prints, then the recovery note, then the coaching."""
+        self.check()
+        remote = adapters.target("server", "ubuntu", host="prod-box")
+        self.store.add_target(remote["kind"], remote)
+        plan = workflow.preview(self.store, remote, self.runner)
+        def dropped(t, argv, **kw):
+            if argv[:2] == ["sudo", "-n"]:
+                raise Error("Command failed: ssh -o BatchMode=yes prod-box apt-get update (exit 255)")
+            return self.runner(t, argv, **kw)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(["--db", str(self.path), "apply", str(plan["id"]), "--yes"],
+                        runner=dropped, request=self.request)
+        self.assertEqual(code, 1)
+        # The original error prints unchanged on stdout, as it did before
+        # coaching existed; the recovery note and the coaching follow on stderr.
+        self.assertIn("Update step failed: apt-get update; "
+                      "Command failed: ssh -o BatchMode=yes prod-box apt-get update (exit 255)",
+                      out.getvalue())
+        lines = err.getvalue().splitlines()
+        self.assertIn("netwatch resolve PLAN_ID --note 'TEXT'", lines[0])
+        self.assertIn("Could not reach server over SSH", lines[1])
+
 class AdapterTests(unittest.TestCase):
     def runner(self, outputs):
         def run(t, argv, **kwargs):
