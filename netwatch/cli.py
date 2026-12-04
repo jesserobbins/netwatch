@@ -620,11 +620,16 @@ def display(result, json_output=False, show_all=False):
                 emit(f"  Showing 5 of {len(rows)} context records.", "dim")
                 shortened = True
         for warning in report["warnings"]:
+            text = warning
+            if warning.startswith("Coverage: this Homebrew has no vulnerability scanner"):
+                # The pointer is presentation only: the stored warning stays what
+                # it was, so --json bodies and warnings_changed events do not move.
+                text = warning + " Set up and verify Homebrew's scanner: see docs/MACOS.md."
             if wide:
-                console.print(Panel(Text(safe(warning.removeprefix("Coverage: "))), title="Coverage" if warning.startswith("Coverage:") else "Check note",
+                console.print(Panel(Text(safe(text.removeprefix("Coverage: "))), title="Coverage" if warning.startswith("Coverage:") else "Check note",
                                     title_align="left", border_style="yellow", box=box.ROUNDED, width=width))
             else:
-                emit("\n" + safe(warning), "yellow")
+                emit("\n" + safe(text), "yellow")
         if shortened:
             emit(f"\nAll rows: netwatch status {safe(t['name'])} --all", "dim")
         emit(f"Full records: netwatch --json status {safe(t['name'])}\n", "dim")
@@ -731,7 +736,9 @@ def main(argv=None, *, runner=adapters.run, request=sources.fetch):
                               progress=progress, flag_unowned=args.flag_unowned)
             if not any(result["counts"].values()):
                 # An existing directory that holds nothing is a result, not an error:
-                # say what it means and where to go next, then exit 0.
+                # the normal summary (with the run ID) comes first, the guidance
+                # follows, on both the plain and the --quiet path.
+                print(result["summary"])
                 print(scan.empty_root_message(args.root))
                 return 0
             Console().print(result["summary"])

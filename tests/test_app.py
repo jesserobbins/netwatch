@@ -1023,6 +1023,36 @@ class BrewWorkflowTests(unittest.TestCase):
         outputs = ["Darwin\n", "arm64\n", "15.3.1\n", "501\n", "", EMPTY_OUTDATED, EMPTY_OUTDATED]
         plan = workflow.preview(self.store, self.t, runner=self.scripted(outputs, formulae="libheif 1.23.7\n"))
         self.assertIn("Cask upgrades", plan["scope"])
+    def test_the_scanner_pointer_is_presentation_only(self):
+        """The human path shows the MACOS pointer; --json and history stay clean."""
+        self.check(self.INSTALLED, self.scan([], complete=True))
+        # Force the no-scanner warning by pretending brew lost the vulns command.
+        outputs = ["Darwin\n", "arm64\n", "15.3.1\n", "501\n", "", "nothing here\n",
+                   EMPTY_OUTDATED, EMPTY_OUTDATED]
+        report = workflow.check(self.store, self.t, runner=self.scripted(outputs, formulae=self.INSTALLED),
+                                request=lambda url, body=None: {})
+        self.assertFalse(report["advisory_check_ok"])
+        stored = self.store.latest(self.t["name"])["warnings"]
+        self.assertTrue(any("no vulnerability scanner" in w for w in stored))
+        self.assertFalse(any("docs/MACOS.md" in w for w in stored))
+        cursor = self.store.events()[-1]["id"]
+        # A recheck with the scanner still missing changes no warning text, so no
+        # spurious warnings_changed event fires.
+        outputs2 = ["Darwin\n", "arm64\n", "15.3.1\n", "501\n", "", "nothing here\n",
+                    EMPTY_OUTDATED, EMPTY_OUTDATED]
+        report2 = workflow.check(self.store, self.t, runner=self.scripted(outputs2, formulae=self.INSTALLED),
+                                 request=lambda url, body=None: {})
+        self.assertFalse(any(e["kind"] == "warnings_changed"
+                             for e in self.store.events(cursor)))
+        self.assertEqual(self.store.latest(self.t["name"])["warnings"], stored)
+        # The human rendering carries the pointer; the JSON body does not.
+        rendered = report  # the report object is what --json prints
+        self.assertNotIn("docs/MACOS.md", json.dumps(rendered))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cli.display([{"target": self.t, "last_attempt": None,
+                          "report": self.store.latest(self.t["name"]), "pending_updates": []}])
+        self.assertIn("docs/MACOS.md", out.getvalue())
 
 
 TARGET = adapters.target("laptop", "brew")
@@ -1098,8 +1128,12 @@ class BrewScanTests(unittest.TestCase):
         self.assertFalse(coverage["scanner"])
         self.assertEqual(coverage["scanned"], [])
         self.assertEqual(coverage["retained"], ["x"])
-        self.assertIn("Coverage: this Homebrew has no vulnerability scanner; no formula was assessed. "
-                      "Set up and verify Homebrew's scanner: see docs/MACOS.md.", warnings)
+        # The stored warning is the pre-branch wording; the MACOS pointer is a
+        # presentation-only suffix added by the renderer.
+        self.assertIn("Coverage: this Homebrew has no vulnerability scanner; no formula was assessed",
+                      warnings)
+        self.assertNotIn("docs/MACOS.md", warnings[0])
+
 
     def test_offline_defers_the_scan_without_touching_the_runner(self):
         findings, warnings, coverage = sources.brew_scan(TARGET, self.packages(("x", "1")),

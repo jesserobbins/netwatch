@@ -430,9 +430,19 @@ class EmptyRootCoachingTests(unittest.TestCase):
         empty.mkdir()
         code, out, err = self.run_cli(["--db", str(self.state), "scan", str(empty)])
         self.assertEqual(code, 0)
+        # The normal summary with its run ID comes first; the guidance follows it.
+        self.assertRegex(out, r"scan run \d+: 0 repos, 0 user-lane, 0 unclassified")
         self.assertIn("Nothing found under %s: no tool venvs and no git checkouts." % empty, out)
         self.assertIn("--register", out)
         self.assertIn("netwatch add", out)
+
+    def test_the_empty_root_guidance_also_rides_the_quiet_path(self):
+        empty = self.root / "empty"
+        empty.mkdir()
+        code, out, err = self.run_cli(["--db", str(self.state), "scan", "--quiet", str(empty)])
+        self.assertEqual(code, 0)
+        self.assertRegex(out, r"scan run \d+: 0 repos, 0 user-lane, 0 unclassified")
+        self.assertIn("Nothing found under", out)
 
     def test_a_missing_root_keeps_todays_error_distinct_from_the_empty_message(self):
         code, out, err = self.run_cli(["--db", str(self.state), "scan", str(self.root / "missing")])

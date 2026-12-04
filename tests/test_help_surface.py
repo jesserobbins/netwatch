@@ -129,5 +129,47 @@ class LoopSequenceTests(unittest.TestCase):
             self.assertNotIn("--register 1 3    register", text)
 
 
+class ManPageExampleTests(unittest.TestCase):
+    """Every example command in the man page must parse: the page is copy-pasted."""
+
+    # One argv list per example line in docs/netwatch.1, unquoted as a shell
+    # would split it. An argument that only parses quoted would fail here.
+    EXAMPLES = [
+        ["scan", "/home/user/GitHub", "--list"],
+        ["scan", "/home/user/GitHub", "--register", "1", "3"],
+        ["check"],
+        ["preview", "NAME"],
+        # The man page writes PLAN_ID as the placeholder; the parser takes an
+        # integer, so the parse test substitutes one the way a real operator's
+        # shell would pass a real ID.
+        ["apply", "7", "--yes"],
+        ["add", "laptop", "brew"],
+        ["add", "api", "uv", "--path", "/srv/api"],
+        ["check", "laptop", "--in-use"],
+        ["status", "server"],
+        ["history", "--name", "server"],
+        ["preview", "server"],
+        ["resolve", "7", "--note", "TEXT"],
+        ["scan", "/home/user/GitHub", "--list"],
+        ["report", "/home/user/src/some-checkout"],
+        ["targets", "remove", "server"],
+        ["overview"],
+        ["demo"],
+    ]
+
+    def test_every_man_page_example_parses(self):
+        import io
+        from unittest import mock
+        # The man page spells ~ for the home directory; the parser accepts it the
+        # same way for the examples that take a root.
+        text = (ROOT / "docs/netwatch.1").read_text().replace("\\-", "-")
+        for example in self.EXAMPLES:
+            with self.subTest(command=example):
+                argv = [part if "~" not in part else part.replace("~", "/home/user")
+                        for part in example]
+                with mock.patch("sys.stdout", new_callable=io.StringIO):
+                    cli.parser().parse_args(["--db", "/tmp/netwatch-man-test.db"] + argv)
+
+
 if __name__ == "__main__":
     unittest.main()

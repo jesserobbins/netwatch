@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from netwatch import scan
+from netwatch import cli, scan
 
 
 def tree(root: Path, files: dict[str, str]):
@@ -76,6 +76,16 @@ class ListOnlyTests(unittest.TestCase):
         self.assertIn("repo-lane", out)
         self.assertIn("user-lane", out)
         self.assertIn("tool enumeration skipped in --list", out)
+
+    def test_a_list_of_an_empty_root_names_the_next_step(self):
+        """An empty --list is not an error and not a scan: say so, touch nothing."""
+        empty = self.root / "empty"
+        empty.mkdir()
+        with mock.patch("subprocess.run") as run, mock.patch("netwatch.store.Store") as store:
+            out = cli.main(["--db", str(self.root / "state.db"), "scan", str(empty), "--list"])
+        self.assertEqual(out, 0)
+        run.assert_not_called()
+        store.assert_not_called()
 
     def test_list_reports_the_classification_counts(self):
         tree(self.root, {"repo/.git/HEAD": "", "v/pyvenv.cfg": "", "v/uv-receipt.toml": ""})

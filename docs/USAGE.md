@@ -29,6 +29,8 @@ It creates `.venv` with Python 3.12+ and installs the pinned requirements plus n
 
 Running `netwatch` with no command prints one line saying what it is about to do, checks every registered environment, and prints the result. It never previews and never applies, so an update still needs your approval. When nothing is registered, it says how to start and offers a read-only look at your home directory when you are at a terminal. `netwatch overview` prints the overview of the loop, the commands, the supported kinds and where state lives. The same text is in `man netwatch` once the package installs its manual page, and `netwatch COMMAND --help` lists the options of one command.
 
+`netwatch demo` prints a four-line summary when stdout is a terminal; piped output and `--json` print the JSON object instead. Empty query results print the onboarding pointer only when nothing is registered — an empty page of a populated store (a caught-up history cursor, a name with no events) prints just the empty result. A scan of an existing but empty directory prints its summary line first, then what that means and where to go next. When a command fails with a fix worth naming — a sudo refusal, an unreachable SSH host, a rejected `add` — the coaching line goes to **stderr**; `--json` bodies never change, and stdout stays the exact result or error it was before.
+
 On a Mac, read the [macOS guide](MACOS.md) first. It covers Homebrew coverage, host setup and updating on macOS, and this manual links to it rather than repeating it.
 
 ## Daily workflow

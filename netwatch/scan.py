@@ -144,6 +144,12 @@ def list_only(root, depth=DEFAULT_DEPTH, excludes=(), db=None) -> str:
     root = Path(root).expanduser()
     items = list(walk(root, depth=depth, excludes=excludes))
     lines = [summary(items), ""]
+    if not items:
+        # An empty listing is a result, not an error: name the next step without
+        # touching git, package tools or the store.
+        lines.append("Nothing to classify under %s: no tool venvs and no git checkouts." % root)
+        lines.append("Try another root — a scan of your home directory costs time and finds little.")
+        lines.append("")
     width = max([len(_row(i, root)[0]) for i in items] + [4])
     for item in items:
         rel, lane, note = _row(item, root)
