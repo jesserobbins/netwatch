@@ -444,6 +444,17 @@ class EmptyRootCoachingTests(unittest.TestCase):
         self.assertRegex(out, r"scan run \d+: 0 repos, 0 user-lane, 0 unclassified")
         self.assertIn("Nothing found under", out)
 
+    def test_json_scan_of_an_empty_root_prints_no_guidance(self):
+        """--json stays exactly what it printed before the branch: the summary,
+        none of the human guidance."""
+        empty = self.root / "empty"
+        empty.mkdir()
+        code, out, err = self.run_cli(["--db", str(self.state), "--json", "scan", str(empty)])
+        self.assertEqual(code, 0)
+        self.assertRegex(out, r"scan run \d+: 0 repos, 0 user-lane, 0 unclassified")
+        self.assertNotIn("Nothing found under", out)
+        self.assertNotIn("Try another", out)
+
     def test_a_missing_root_keeps_todays_error_distinct_from_the_empty_message(self):
         code, out, err = self.run_cli(["--db", str(self.state), "scan", str(self.root / "missing")])
         self.assertEqual(code, 1)

@@ -714,7 +714,8 @@ def main(argv=None, *, runner=adapters.run, request=sources.fetch):
                 return 0
         elif args.command == "scan" and args.list:
             Console().print(scan.list_only(args.root, depth=args.depth,
-                                           excludes=tuple(args.exclude), db=args.db))
+                                           excludes=tuple(args.exclude), db=args.db,
+                                           guidance=not args.json))
             return 0
         elif args.command == "scan" and args.register:
             store = Store(args.db)
@@ -739,9 +740,11 @@ def main(argv=None, *, runner=adapters.run, request=sources.fetch):
             if not any(result["counts"].values()):
                 # An existing directory that holds nothing is a result, not an error:
                 # the normal summary (with the run ID) comes first, the guidance
-                # follows, on both the plain and the --quiet path.
+                # follows, on both the plain and the --quiet path. --json keeps
+                # exactly the summary it printed before the guidance existed.
                 print(result["summary"])
-                print(scan.empty_root_message(args.root))
+                if not args.json:
+                    print(scan.empty_root_message(args.root))
                 return 0
             Console().print(result["summary"])
             for row in result["tickets"]:

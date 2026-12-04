@@ -1,3 +1,5 @@
+import contextlib
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -87,6 +89,19 @@ class ListOnlyTests(unittest.TestCase):
         run.assert_not_called()
         store.assert_not_called()
 
+    def test_a_json_list_of_an_empty_root_prints_no_guidance(self):
+        """--json --list stays the classification table: no human next-step text."""
+        empty = self.root / "empty"
+        empty.mkdir()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = cli.main(["--db", str(self.root / "state.db"), "--json",
+                             "scan", str(empty), "--list"])
+        self.assertEqual(code, 0)
+        text = out.getvalue()
+        self.assertIn("0 repos", text)
+        self.assertNotIn("Try another", text)
+        self.assertNotIn("Nothing to classify", text)
     def test_list_reports_the_classification_counts(self):
         tree(self.root, {"repo/.git/HEAD": "", "v/pyvenv.cfg": "", "v/uv-receipt.toml": ""})
         summary = scan.summary(list(scan.walk(self.root)))

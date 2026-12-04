@@ -132,7 +132,7 @@ def _row(item: Item, root: Path) -> tuple:
     return rel, lane, note
 
 
-def list_only(root, depth=DEFAULT_DEPTH, excludes=(), db=None) -> str:
+def list_only(root, depth=DEFAULT_DEPTH, excludes=(), db=None, guidance=True) -> str:
     """Classification table, and nothing else.
 
     No git, no `gh`, no tool enumeration, and no store: this mode never opens the
@@ -144,7 +144,7 @@ def list_only(root, depth=DEFAULT_DEPTH, excludes=(), db=None) -> str:
     root = Path(root).expanduser()
     items = list(walk(root, depth=depth, excludes=excludes))
     lines = [summary(items), ""]
-    if not items:
+    if not items and guidance:
         # An empty listing is a result, not an error: name the next step without
         # touching git, package tools or the store.
         lines.append("Nothing to classify under %s: no tool venvs and no git checkouts." % root)
