@@ -68,6 +68,7 @@ A project or virtual environment kind takes
 .BR \-\-path .
 A remote host takes
 .BR \-\-host .
+Examples: netwatch add laptop brew (a Mac); netwatch add api uv \-\-path /srv/api (a project).
 .TP
 .B list
 List registered environments.
@@ -75,6 +76,7 @@ List registered environments.
 .B check [\fINAME\fR] [\-\-all] [\-\-refresh | \-\-offline] [\-\-context] [\-\-in\-use]
 Collect inventory, advisory evidence and available updates for one environment or all of
 them. Exits 1 when collection, advisory checking or update discovery is incomplete.
+Examples: netwatch check (every target); netwatch check laptop \-\-in\-use (what is running).
 .TP
 .B status [\fINAME\fR] [\-\-all]
 Read saved reports without contacting a target.
@@ -85,11 +87,13 @@ Read the event history. One page holds up to 1000 events and a
 .TP
 .B preview \fINAME\fR
 Save the update plan for an environment and print it. A plan expires after one hour.
+Example: netwatch preview server (save plan, print it).
 .TP
 .B apply \fIPLAN_ID\fR \-\-yes
 Run the commands of an approved plan. Without
 .B \-\-yes
 nothing runs.
+Example: netwatch apply PLAN_ID \-\-yes (run what the preview showed).
 .TP
 .B resolve \fIPLAN_ID\fR \-\-note \fITEXT\fR
 Record recovery after an interrupted update and clear the block.
@@ -98,9 +102,11 @@ Record recovery after an interrupted update and clear the block.
 Classify what a root contains and write a ticket into each checkout netwatch can claim.
 .B \-\-list
 reads directory structure only and does not open the database.
+Example: netwatch scan ~/GitHub \-\-list (classify only).
 .TP
 .B report \fIPATH\fR
 Write one ticket into a checkout, whatever its owner.
+Example: netwatch report ~/src/some-checkout (one ticket).
 .TP
 .B targets remove \fINAME\fR
 Retire a target and keep its history.

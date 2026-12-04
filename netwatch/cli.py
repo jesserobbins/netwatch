@@ -34,6 +34,17 @@ Try it
   netwatch overview                          the loop, commands and kinds on one page
 """
 
+EXAMPLES = {
+    # One worked example per command's help: a first-time user copies the line
+    # instead of reading the manual. RawDescriptionHelpFormatter keeps it unwrapped.
+    "scan": "Example: netwatch scan ~/GitHub --list (classify only)",
+    "add": "Examples: netwatch add laptop brew (a Mac) · netwatch add api uv --path /srv/api (a project)",
+    "check": "Examples: netwatch check (every target) · netwatch check laptop --in-use (what is running)",
+    "preview": "Example: netwatch preview server (save plan, print it)",
+    "apply": "Example: netwatch apply PLAN_ID --yes (run what the preview showed)",
+    "report": "Example: netwatch report ~/src/some-checkout (one ticket)",
+}
+
 OVERVIEW = """\
 netwatch — track vulnerabilities and available updates for machines, projects and tool venvs
 
@@ -115,13 +126,17 @@ def parser():
     p.add_argument("--json", action="store_true", help="machine-readable JSON (all strings escaped)")
     p.add_argument("--version", action="version", version="netwatch 0.2.0")
     commands = p.add_subparsers(dest="command", required=False)
-    add = commands.add_parser("add", help="register one OS, environment or project; does not connect")
+    add = commands.add_parser("add", help="register one OS, environment or project; does not connect",
+                              description=EXAMPLES["add"],
+                              formatter_class=argparse.RawDescriptionHelpFormatter)
     add.add_argument("name")
     add.add_argument("kind", choices=adapters.KINDS + adapters.VENV_KINDS)
     add.add_argument("--host", default="local", help="local or a configured SSH alias/user@host")
     add.add_argument("--path", help="absolute conda prefix or uv/npm project directory")
     commands.add_parser("list", help="list explicitly registered environments")
-    check = commands.add_parser("check", help="collect inventory, query/cache advisories and discover updates")
+    check = commands.add_parser("check", help="collect inventory, query/cache advisories and discover updates",
+                                description=EXAMPLES["check"],
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
     check.add_argument("name", nargs="?", help="omit to check all registered environments")
     check.add_argument("--all", action="store_true", help="show all finding, context and update rows")
     check.add_argument("--context", action="store_true", help="add cve.now CVE context, pwn.watch incident leads and Cloudflare Zero Wire briefings")
@@ -137,9 +152,13 @@ def parser():
     history = commands.add_parser("history", help="query events, including changes, failures and update attempts")
     history.add_argument("--name")
     history.add_argument("--since", type=int, default=0, help="event cursor; at most 1000 events per page")
-    preview = commands.add_parser("preview", help="show/save environment-wide update commands and observed candidates")
+    preview = commands.add_parser("preview", help="show/save environment-wide update commands and observed candidates",
+                                  description=EXAMPLES["preview"],
+                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     preview.add_argument("name")
-    apply = commands.add_parser("apply", help="approve and run a saved environment-wide update")
+    apply = commands.add_parser("apply", help="approve and run a saved environment-wide update",
+                                description=EXAMPLES["apply"],
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
     apply.add_argument("plan", type=int)
     apply.add_argument("--yes", action="store_true", help="explicitly approve the scope and commands shown by preview")
     resolve = commands.add_parser("resolve", help="record manual recovery after inspecting an uncertain update")
@@ -147,7 +166,9 @@ def parser():
     resolve.add_argument("--note", required=True)
     commands.add_parser("demo", help="run a temporary simulated workflow; no network or package operations")
     commands.add_parser("overview", help="print the overview of the loop, commands and kinds")
-    sc = commands.add_parser("scan", help="classify environments under a root; writes tickets into owned repos")
+    sc = commands.add_parser("scan", help="classify environments under a root; writes tickets into owned repos",
+                             description=EXAMPLES["scan"],
+                             formatter_class=argparse.RawDescriptionHelpFormatter)
     sc.add_argument("root")
     sc.add_argument("--list", action="store_true",
                     help="classification only: no git, no gh, no tool enumeration, no store")
@@ -166,7 +187,9 @@ def parser():
     tsub = tg.add_subparsers(dest="action", required=True)
     trem = tsub.add_parser("remove", help="retire a target; history and name are kept")
     trem.add_argument("name")
-    rp = commands.add_parser("report", help="write the .netwatch ticket for one checkout, whatever its owner")
+    rp = commands.add_parser("report", help="write the .netwatch ticket for one checkout, whatever its owner",
+                             description=EXAMPLES["report"],
+                             formatter_class=argparse.RawDescriptionHelpFormatter)
     rp.add_argument("path")
     return p
 

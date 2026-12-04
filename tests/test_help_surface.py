@@ -98,5 +98,23 @@ class TopLevelHelpTests(unittest.TestCase):
             self.assertIn(command, text)
 
 
+EXAMPLES = {
+    "scan": "netwatch scan ~/GitHub --list (classify only)",
+    "add": "netwatch add laptop brew (a Mac) · netwatch add api uv --path /srv/api (a project)",
+    "check": "netwatch check (every target) · netwatch check laptop --in-use (what is running)",
+    "preview": "netwatch preview server (save plan, print it)",
+    "apply": "netwatch apply PLAN_ID --yes (run what the preview showed)",
+    "report": "netwatch report ~/src/some-checkout (one ticket)",
+}
+
+
+class CommandExampleTests(unittest.TestCase):
+    def test_each_command_help_carries_its_worked_example(self):
+        for command, example in EXAMPLES.items():
+            code, text = run([command, "--help"])
+            self.assertEqual(code, 0)
+            self.assertIn(example, text, "%s --help lacks its worked example" % command)
+
+
 if __name__ == "__main__":
     unittest.main()
