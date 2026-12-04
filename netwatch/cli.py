@@ -806,17 +806,26 @@ def main(argv=None, *, runner=adapters.run, request=sources.fetch):
             except sqlite3.Error:
                 error["logging_error"] = "Could not record failure; inspect storage and any running update"
         coached = getattr(exc, "coached", None)
+        # Every approved apply that ends needs_attention leaves recovery work, so
+        # the human path names the resolve step whether or not a cause hint also
+        # applies. --json stays exactly the error object.
+        recovery = getattr(exc, "apply_recovery", False) and not args.json
+        plan_id = getattr(args, "plan", None)
+        resolve_line = ("The plan is recorded as needs attention; inspect the target, "
+                        "then finish recovery with: netwatch resolve %s --note 'TEXT'"
+                        % (plan_id if plan_id is not None else "PLAN_ID"))
         if coached and not args.json:
             # The error comes first, exactly as it did before coaching existed;
             # the coaching names the fix for a person watching the terminal. The
             # --json body stays byte-identical to today's error object.
             display(error, True)
-            if getattr(exc, "apply_recovery", False):
-                sys.stderr.write("The plan is recorded as needs attention; inspect the target, "
-                                 "then finish recovery with: netwatch resolve PLAN_ID --note 'TEXT'\n")
+            if recovery:
+                sys.stderr.write(resolve_line + "\n")
             sys.stderr.write(coached + "\n")
         else:
             display(error, True)
+            if recovery:
+                sys.stderr.write(resolve_line + "\n")
         return 1
     except KeyboardInterrupt:
         display({"error": "Interrupted; inspect history before retrying an update"}, True)

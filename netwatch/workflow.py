@@ -247,6 +247,11 @@ def apply(store, id_, *, yes=False, runner=adapters.run, request=sources.fetch):
             store.event(t["name"], "applied", result)
         return result
     except BaseException as exc:
+        if isinstance(exc, Error):
+            # Everything that reaches here runs after the plan was approved, so
+            # the plan lands in needs_attention: recovery is next whatever the
+            # cause, hinted or not. Preflight refusals never reach this block.
+            exc.apply_recovery = True
         detail = {"error": "Update interrupted/failed or verification unavailable; inspect the system before retrying"}
         if isinstance(exc, Error):
             step = str(exc).split(";")[0]

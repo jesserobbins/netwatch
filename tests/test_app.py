@@ -268,6 +268,69 @@ class WorkflowTests(unittest.TestCase):
         plan_row = self.store.db.execute("SELECT status FROM plans WHERE id=?", (plan["id"],)).fetchone()
         self.assertEqual(plan_row[0], "needs_attention")
 
+    def test_a_noteless_failure_still_names_recovery(self):
+        """A local upgrade failure with no cause hint still leaves the plan needs
+        attention, so the human path must still say how to resolve it."""
+        self.check()
+        plan = workflow.preview(self.store, self.t, self.runner)
+        self.runner.fail = True
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(["--db", str(self.path), "apply", str(plan["id"]), "--yes"],
+                        runner=self.runner, request=self.request)
+        self.assertEqual(code, 1)
+        self.assertNotIn("passwordless", err.getvalue())
+        self.assertIn("needs attention", err.getvalue())
+        # The resolve line carries the plan this run actually failed, not a placeholder.
+        self.assertIn("netwatch resolve %d --note 'TEXT'" % plan["id"], err.getvalue())
+        self.runner.fail = False
+
+    def test_an_ssh_loss_during_verification_still_names_recovery(self):
+        """The update steps ran, then the verification read lost SSH: the SSH hint
+        and the recovery note both print, because the plan is needs attention."""
+        remote = adapters.target("server", "ubuntu", host="prod-box")
+        self.store.add_target(remote["kind"], remote)
+        workflow.check(self.store, remote, runner=self.runner, request=self.request)
+        plan = workflow.preview(self.store, remote, self.runner)
+        reads = {"os_release": 0}
+        base = self.runner
+        def lost_after_steps(t, argv, **kw):
+            if argv == ["cat", "/etc/os-release"]:
+                reads["os_release"] += 1
+                if reads["os_release"] >= 2:
+                    # The preflight inventory read succeeded; this one is the
+                    # verification after the approved steps ran.
+                    raise Error("Command failed: ssh -o BatchMode=yes prod-box "
+                                "'cat /etc/os-release' (exit 255)")
+            return base(t, argv, **kw)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(["--db", str(self.path), "apply", str(plan["id"]), "--yes"],
+                        runner=lost_after_steps, request=self.request)
+        self.assertEqual(code, 1)
+        self.assertIn("Could not reach prod-box over SSH", err.getvalue())
+        self.assertIn("needs attention", err.getvalue())
+        self.assertIn("netwatch resolve %d --note 'TEXT'" % plan["id"], err.getvalue())
+
+    def test_a_preflight_refusal_gets_no_recovery_note(self):
+        """Nothing ran, so the plan is still proposed: coaching prints, the
+        resolve note does not."""
+        self.check()
+        remote = adapters.target("server", "ubuntu", host="prod-box")
+        self.store.add_target(remote["kind"], remote)
+        workflow.check(self.store, remote, runner=self.runner, request=self.request)
+        plan = workflow.preview(self.store, remote, self.runner)
+        def unreachable(t, argv, **kw):
+            raise Error("Command failed: ssh -o BatchMode=yes prod-box "
+                        "'cat /etc/os-release' (exit 255)")
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(["--db", str(self.path), "apply", str(plan["id"]), "--yes"],
+                        runner=unreachable, request=self.request)
+        self.assertEqual(code, 1)
+        self.assertIn("Could not reach prod-box over SSH", err.getvalue())
+        self.assertNotIn("needs attention", err.getvalue())
+
     def test_an_ssh_transport_failure_coaches_the_alias_check(self):
         """Exit 255 over SSH: one stderr line naming both causes, no remote output echoed."""
         remote = adapters.target("server", "ubuntu", host="prod-box")
@@ -360,7 +423,7 @@ class WorkflowTests(unittest.TestCase):
                       "Command failed: ssh -o BatchMode=yes prod-box apt-get update (exit 255)",
                       out.getvalue())
         lines = err.getvalue().splitlines()
-        self.assertIn("netwatch resolve PLAN_ID --note 'TEXT'", lines[0])
+        self.assertIn("netwatch resolve %d --note 'TEXT'" % plan["id"], lines[0])
         self.assertIn("Could not reach prod-box over SSH", lines[1])
 
 class AdapterTests(unittest.TestCase):
