@@ -621,6 +621,23 @@ def onboarding(db, *, ask=None):
     return 0
 
 
+def render_demo_summary(result):
+    """The demo result as short human lines for a terminal.
+
+    The dict itself stays the machine contract (--json, pipes, packaging check),
+    so the helper reads it and returns strings without touching it.
+    """
+    applied = result["result"]
+    return [
+        "Demo: a simulated environment was checked and updated. Nothing real was touched.",
+        "Before: %d finding(s) needed attention. Plan %d applied: %d finding(s) remain."
+        % (result["initial_findings"], applied["plan"], len(applied["remaining_findings"])),
+        "Advisory check complete." if applied["advisory_check_ok"]
+        else "Advisory check incomplete; retained results need review.",
+        "No state was kept: the demo ran in a temporary store that is now gone.",
+    ]
+
+
 def main(argv=None, *, runner=adapters.run, request=sources.fetch):
     args = parser().parse_args(argv)
     if args.command == "overview":
@@ -648,6 +665,10 @@ def main(argv=None, *, runner=adapters.run, request=sources.fetch):
         if args.command == "demo":
             from .demo import demo
             result = demo()
+            if not args.json and sys.stdout.isatty():
+                for line in render_demo_summary(result):
+                    print(line)
+                return 0
         elif args.command == "scan" and args.list:
             Console().print(scan.list_only(args.root, depth=args.depth,
                                            excludes=tuple(args.exclude), db=args.db))
