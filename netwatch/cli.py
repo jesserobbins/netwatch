@@ -226,6 +226,24 @@ def one_argv(runner, t, state_dir):
                                       "path": str(state_dir)}, argv, **kw)
 
 
+def add_coaching(args, exc):
+    """The fix a rejected `add` names on the human path; the JSON body stays exact."""
+    message = str(exc)
+    if message == "OS environments do not take a project path":
+        return "OS environments do not take a project path; try: netwatch add laptop brew"
+    if message == "Invalid absolute environment/project path":
+        if args.kind in ("conda", "mamba"):
+            return ("%s environments need --path (the environment prefix); "
+                    "try: netwatch add lab %s --path /opt/conda/envs/lab" % (args.kind, args.kind))
+        if args.kind in ("uv", "npm"):
+            return ("%s registers a project directory; add --path; "
+                    "try: netwatch add api %s --path /srv/api" % (args.kind, args.kind))
+        if args.kind in VENV_KINDS:
+            return ("%s environments need --path (the tool venv); "
+                    "try: netwatch add tools %s --path ~/.local/pipx/venvs/tools" % (args.kind, args.kind))
+    return None
+
+
 def state_dir_for(args):
     """Where an approval's artifacts and uv's working directory live: beside the database."""
     return Path(args.db).expanduser().parent
@@ -238,7 +256,13 @@ def dispatch(args, store, runner, request):
         store.expire()
         store.cleanup()
     if args.command == "add":
-        t = adapters.target(args.name, args.kind, args.host, args.path)
+        try:
+            t = adapters.target(args.name, args.kind, args.host, args.path)
+        except Error as exc:
+            coaching = add_coaching(args, exc)
+            if coaching:
+                exc.coached = coaching
+            raise
         if t["kind"] in adapters.VENV_KINDS:
             # A venv-bound target registered by hand needs the same facts a scan would
             # record: the realpath the identity check compares against and the directory
@@ -693,6 +717,11 @@ def main(argv=None, *, runner=adapters.run, request=sources.fetch):
             result = scan.run(store, args.root, depth=args.depth,
                               excludes=tuple(args.exclude), handles=handles, request=request,
                               progress=progress, flag_unowned=args.flag_unowned)
+            if not any(result["counts"].values()):
+                # An existing directory that holds nothing is a result, not an error:
+                # say what it means and where to go next, then exit 0.
+                print(scan.empty_root_message(args.root))
+                return 0
             Console().print(result["summary"])
             for row in result["tickets"]:
                 Console().print("ticket: %s (%d findings)" % (row["path"], row["findings"]))
@@ -751,6 +780,12 @@ def main(argv=None, *, runner=adapters.run, request=sources.fetch):
                 store.event(getattr(args, "name", None), "command_failed", {"command": args.command, "error_type": type(exc).__name__})
             except sqlite3.Error:
                 error["logging_error"] = "Could not record failure; inspect storage and any running update"
+        coached = getattr(exc, "coached", None)
+        if coached and not args.json:
+            # The coaching names the fix for a person watching the terminal; the
+            # --json body stays byte-identical to today's error object.
+            sys.stderr.write(coached + "\n")
+            return 1
         display(error, True)
         return 1
     except KeyboardInterrupt:

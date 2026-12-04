@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import shutil
 import subprocess
@@ -6,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from netwatch import scan, store as store_module, tickets
+from netwatch import cli, scan, store as store_module, tickets
 
 
 def git(repo, *args):
@@ -402,3 +404,38 @@ class ScreenedRunTests(unittest.TestCase):
         self.assertEqual([m for m in messages if m.startswith("advisories: ")],
                          ["advisories: 2 packages screened in 0 requests, 0 detail requests"])
         self.assertEqual(second["advisory_requests"], {"screen": 0, "detail": 0})
+
+
+class EmptyRootCoachingTests(unittest.TestCase):
+    """An empty root and a missing root are different situations; neither tracebacks."""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.state = self.root / "state.db"
+
+    def tearDown(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def run_cli(self, argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = cli.main(argv)
+            except SystemExit as exc:
+                code = exc.code or 0
+        return code, out.getvalue(), err.getvalue()
+
+    def test_an_empty_existing_root_says_what_that_means_and_the_next_step(self):
+        empty = self.root / "empty"
+        empty.mkdir()
+        code, out, err = self.run_cli(["--db", str(self.state), "scan", str(empty)])
+        self.assertEqual(code, 0)
+        self.assertIn("Nothing found under %s: no tool venvs and no git checkouts." % empty, out)
+        self.assertIn("--register", out)
+        self.assertIn("netwatch add", out)
+
+    def test_a_missing_root_keeps_todays_error_distinct_from_the_empty_message(self):
+        code, out, err = self.run_cli(["--db", str(self.state), "scan", str(self.root / "missing")])
+        self.assertEqual(code, 1)
+        self.assertNotIn("Nothing found under", out)
+        self.assertNotIn("Traceback", err)

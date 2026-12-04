@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -366,6 +368,7 @@ class RegisterNameCollisionTests(unittest.TestCase):
         finally:
             store.close()
 
+
     def register(self, indices, run_id=None):
         store = store_module.Store(self.state)
         try:
@@ -394,3 +397,46 @@ class RegisterNameCollisionTests(unittest.TestCase):
             self.assertNotEqual(paths["ruff"], paths["ruff-2"])
         finally:
             store.close()
+
+
+class AddRejectionCoachingTests(unittest.TestCase):
+    """A rejected `add` names the fix on the human path; --json stays the exact body."""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.state = self.root / "state.db"
+
+    def tearDown(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def run_cli(self, argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = cli.main(argv)
+            except SystemExit as exc:
+                code = exc.code or 0
+        return code, out.getvalue(), err.getvalue()
+
+    def test_an_os_kind_with_a_path_is_coached_on_stderr(self):
+        code, out, err = self.run_cli(["--db", str(self.state), "add", "laptop", "brew", "--path", "/x"])
+        self.assertEqual(code, 1)
+        self.assertEqual(err.strip(),
+                         "OS environments do not take a project path; try: netwatch add laptop brew")
+        self.assertEqual(out, "")
+
+    def test_json_keeps_todays_exact_error_body(self):
+        code, out, err = self.run_cli(
+            ["--db", str(self.state), "--json", "add", "laptop", "brew", "--path", "/x"])
+        self.assertEqual(code, 1)
+        self.assertEqual(out, '{"error": "OS environments do not take a project path"}\n')
+
+    def test_a_project_kind_without_a_path_names_what_it_needs(self):
+        code, out, err = self.run_cli(["--db", str(self.state), "add", "api", "uv"])
+        self.assertEqual(code, 1)
+        self.assertIn("netwatch add api uv --path /srv/api", err)
+
+    def test_json_for_a_missing_path_keeps_todays_exact_error_body(self):
+        code, out, err = self.run_cli(["--db", str(self.state), "--json", "add", "api", "uv"])
+        self.assertEqual(code, 1)
+        self.assertEqual(out, '{"error": "Invalid absolute environment/project path"}\n')
